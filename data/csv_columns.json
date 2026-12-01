@@ -28,36 +28,36 @@
   "json_path": "claim_source"
  },
  {
-  "csv_column": "official_authors",
-  "json_path": "official.authors (joined)"
+  "csv_column": "authors",
+  "json_path": "source_text.authors (joined)"
  },
  {
-  "csv_column": "official_background",
-  "json_path": "official.background"
+  "csv_column": "background",
+  "json_path": "source_text.background"
  },
  {
-  "csv_column": "official_method",
-  "json_path": "official.method"
+  "csv_column": "method",
+  "json_path": "source_text.method"
  },
  {
-  "csv_column": "official_claim",
-  "json_path": "official.claim"
+  "csv_column": "claim",
+  "json_path": "source_text.claim"
  },
  {
-  "csv_column": "official_claim_caption",
-  "json_path": "official.claim_caption"
+  "csv_column": "claim_caption",
+  "json_path": "source_text.claim_caption"
  },
  {
-  "csv_column": "official_metric",
-  "json_path": "official.metric"
+  "csv_column": "metric",
+  "json_path": "source_text.metric"
  },
  {
-  "csv_column": "official_comparison",
-  "json_path": "official.comparison"
+  "csv_column": "comparison",
+  "json_path": "source_text.comparison"
  },
  {
-  "csv_column": "official_falsification_criterion",
-  "json_path": "official.falsification_criterion"
+  "csv_column": "falsification_criterion",
+  "json_path": "source_text.falsification_criterion"
  },
  {
   "csv_column": "repo_url",
@@ -176,8 +176,52 @@
   "json_path": "auto_labels.areas (joined)"
  },
  {
-  "csv_column": "official_claim_record",
-  "json_path": "links.official_claim_record"
+  "csv_column": "hackathon_record",
+  "json_path": "links.hackathon_record"
+ },
+ {
+  "csv_column": "sources",
+  "json_path": "origin.sources (joined)"
+ },
+ {
+  "csv_column": "review",
+  "json_path": "origin.review"
+ },
+ {
+  "csv_column": "area",
+  "json_path": "origin.area"
+ },
+ {
+  "csv_column": "tags",
+  "json_path": "origin.tags (joined)"
+ },
+ {
+  "csv_column": "task",
+  "json_path": "source_text.task"
+ },
+ {
+  "csv_column": "author_code_flag",
+  "json_path": "origin.author_code_flag"
+ },
+ {
+  "csv_column": "author_code_text",
+  "json_path": "source_text.author_code_text"
+ },
+ {
+  "csv_column": "compute_reported",
+  "json_path": "source_text.compute_reported"
+ },
+ {
+  "csv_column": "paper_reports",
+  "json_path": "source_text.paper_reports"
+ },
+ {
+  "csv_column": "reproduced_if",
+  "json_path": "source_text.reproduced_if"
+ },
+ {
+  "csv_column": "has_figure",
+  "json_path": "origin.has_figure"
  },
  {
   "csv_column": "arxiv",

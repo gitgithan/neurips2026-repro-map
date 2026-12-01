@@ -1,7 +1,7 @@
 """Step 2: scan every paper's PDF and (if it links one) its GitHub repository.
 
 Stages (each resumable, each caches under data/audit/):
-  download  arXiv PDFs -> data/pdfs/<id>.pdf           (sequential, ~1 request / 3 s, backs off on 429/5xx)
+  download  arXiv PDFs -> data/pdfs/<id>.pdf           (sequential, 1 request / s to export.arxiv.org, backs off on 429/5xx)
   parse     PyMuPDF: pages, sections, every link with its page and context -> data/audit/pdf/<id>.json
   pages     fetch *.github.io project pages of papers with no GitHub link in the PDF, look for a repo link
   head      HTTP HEAD on each primary GitHub URL        -> data/audit/github_head.json
@@ -63,41 +63,59 @@ def priority_ids(rows):
 
 # ---------------------------------------------------------------- stage: download
 def stage_download(args):
-    import httpx
+    """Fetch PDFs from export.arxiv.org, the host arXiv asks harvesters to use. arXiv's bulk data guide suggests bursts of at most 4 requests
+    per second with a 1 s sleep per burst. Requests are started at most every MIN_GAP seconds in total (default 1.0 s = 1 request/second, a
+    quarter of that ceiling) however many workers there are; workers only overlap the time spent waiting for responses. --workers 1 is the
+    old sequential behaviour. A 429/5xx from the server pauses every worker (shared back-off)."""
+    import httpx, threading
+    from concurrent.futures import ThreadPoolExecutor
     PDFS.mkdir(parents=True, exist_ok=True)
     rows = papers(); ids = priority_ids(rows)
     if args.only: ids = [i for i in ids if i in args.only]
     st_path = AUD / "download_status.json"; status = jload(st_path, {})
     todo = [i for i in ids if not (PDFS / f"{i}.pdf").exists()]
-    print(f"download: {len(ids)} ids, {len(ids) - len(todo)} cached, {len(todo)} to fetch")
-    backoff, consec_fail = 60, 0
-    with httpx.Client(follow_redirects=True, timeout=60, headers={"User-Agent": UA}) as c:
-        for n, aid in enumerate(todo):
-            t0 = time.time(); ok = False
-            for attempt in range(4):
-                try:
-                    r = c.get(f"https://arxiv.org/pdf/{aid}")
-                    if r.status_code == 200 and r.content[:5] == b"%PDF-":
-                        (PDFS / f"{aid}.pdf.part").write_bytes(r.content); (PDFS / f"{aid}.pdf.part").rename(PDFS / f"{aid}.pdf")
-                        status[aid] = {"status": "ok", "bytes": len(r.content), "final_url": str(r.url).split("/")[-1]}
-                        ok = True; backoff = 60; break
-                    if r.status_code in (429, 500, 502, 503, 504):
-                        print(f"  {aid}: HTTP {r.status_code}, backing off {backoff}s (attempt {attempt + 1})")
-                        time.sleep(backoff); backoff = min(backoff * 2, 900); continue
-                    status[aid] = {"status": "failed", "http": r.status_code, "content_type": r.headers.get("content-type", "")}
+    print(f"download: {len(ids)} ids, {len(ids) - len(todo)} cached, {len(todo)} to fetch; {args.workers} worker(s), one request start every {args.min_gap}s at most")
+    lock = threading.Lock(); st = {"next": 0.0, "pause_until": 0.0, "backoff": 60, "consec_fail": 0, "done": 0}
+    def slot():
+        """wait for this worker's turn: request starts are spaced by min_gap in total, and nobody starts while a back-off is on"""
+        while True:
+            with lock:
+                now = time.time(); t = max(st["next"], st["pause_until"])
+                if t <= now: st["next"] = now + args.min_gap; return
+                wait = t - now
+            time.sleep(min(wait, 0.2))
+    def fetch(aid):
+        ok = False; res = None
+        for attempt in range(4):
+            slot()
+            try:
+                r = client.get(f"https://export.arxiv.org/pdf/{aid}")
+                if r.status_code == 200 and r.content[:5] == b"%PDF-":
+                    (PDFS / f"{aid}.pdf.part").write_bytes(r.content); (PDFS / f"{aid}.pdf.part").rename(PDFS / f"{aid}.pdf")
+                    res = {"status": "ok", "bytes": len(r.content), "final_url": str(r.url).split("/")[-1]}
+                    ok = True
+                    with lock: st["backoff"] = 60
                     break
-                except Exception as e:
-                    status[aid] = {"status": "failed", "error": type(e).__name__}
-                    print(f"  {aid}: {type(e).__name__}, retry in 20s"); time.sleep(20)
-            else:
-                status[aid] = {"status": "failed", "error": "retries_exhausted"}
-            consec_fail = 0 if ok else consec_fail + 1
-            if not ok: print(f"  {aid}: FAILED {status.get(aid)}")
-            if consec_fail >= 5:
-                print("  5 consecutive failures - sleeping 10 min before continuing"); time.sleep(600); consec_fail = 0
-            if n % 10 == 0:
-                jdump(st_path, status); print(f"  [{n + 1}/{len(todo)}] {aid} {status.get(aid, {}).get('status')} {status.get(aid, {}).get('bytes', '')}")
-            time.sleep(max(0.0, 3.0 - (time.time() - t0)))
+                if r.status_code in (429, 500, 502, 503, 504):
+                    with lock: b = st["backoff"]; st["pause_until"] = time.time() + b; st["backoff"] = min(b * 2, 900)
+                    print(f"  {aid}: HTTP {r.status_code}, everyone backs off {b}s (attempt {attempt + 1})"); continue
+                res = {"status": "failed", "http": r.status_code, "content_type": r.headers.get("content-type", "")}
+                break
+            except Exception as e:
+                res = {"status": "failed", "error": type(e).__name__}
+                print(f"  {aid}: {type(e).__name__}, retry in 20s"); time.sleep(20)
+        else:
+            res = {"status": "failed", "error": "retries_exhausted"}
+        with lock:
+            status[aid] = res; st["consec_fail"] = 0 if ok else st["consec_fail"] + 1; st["done"] += 1; n = st["done"]
+            if not ok: print(f"  {aid}: FAILED {res}")
+            if st["consec_fail"] >= 5:
+                print("  5 consecutive failures - everyone pauses 10 min"); st["pause_until"] = time.time() + 600; st["consec_fail"] = 0
+            if n % 10 == 0: jdump(st_path, status); print(f"  [{n}/{len(todo)}] {aid} {res.get('status')} {res.get('bytes', '')}", flush=True)
+    t_start = time.time()
+    with httpx.Client(follow_redirects=True, timeout=60, headers={"User-Agent": UA}, limits=httpx.Limits(max_connections=args.workers)) as client:
+        with ThreadPoolExecutor(max_workers=args.workers) as ex: list(ex.map(fetch, todo))
+    if todo: print(f"download: {len(todo)} PDFs in {time.time() - t_start:.0f}s = {len(todo) / (time.time() - t_start) * 60:.1f} per minute")
     jdump(st_path, status)
     have = sum((PDFS / f"{i}.pdf").exists() for i in ids)
     print(f"download done: {have}/{len(ids)} PDFs on disk; failed: {[i for i in ids if not (PDFS / f'{i}.pdf').exists()]}")
@@ -748,7 +766,7 @@ def stage_merge(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("stage", choices=["download", "parse", "pages", "head", "clone", "scan", "merge"])
-    ap.add_argument("--only", default=""); ap.add_argument("--limit", type=int, default=0); ap.add_argument("--force", action="store_true")
+    ap.add_argument("--only", default=""); ap.add_argument("--workers", type=int, default=1, help="download: parallel requests in flight"); ap.add_argument("--min-gap", type=float, default=1.0, dest="min_gap", help="download: seconds between request starts, in total"); ap.add_argument("--limit", type=int, default=0); ap.add_argument("--force", action="store_true")
     args = ap.parse_args(); args.only = set(filter(None, args.only.split(",")))
     logp = start_log("2_scan_" + args.stage)
     try:

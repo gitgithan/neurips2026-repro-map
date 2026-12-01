@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 ROOT = Path(__file__).resolve().parent.parent; DATA = ROOT / "data"
 recs = json.loads((DATA / "papers_evidence.json").read_text())
-# The organisers' text columns travel inside each record's "official" block, so the page can be rebuilt from the shipped data alone.
+# The Space/dataset text columns travel inside each record's "source_text" block, so the page can be rebuilt from the shipped data alone.
 q8 = lambda M: np.clip(np.round(M / np.linalg.norm(M, axis=1, keepdims=True) * 127), -127, 127).astype(np.int8)
 ES = q8(np.load(DATA / "embeddings_search.npy")); assert ES.shape[0] == len(recs)
 voc = json.loads((DATA / "search_terms.json").read_text()); TV = q8(np.load(DATA / "search_vectors.npy").astype("float32")); assert TV.shape[0] == len(voc["names"])
@@ -19,11 +19,11 @@ b64 = lambda M: base64.b64encode(M.tobytes()).decode()
 r1 = lambda v: round(v, 1) if isinstance(v, float) else v
 data = []
 for r in recs:
-    L, P, S, K, M, A = r["links"], r["paper"], r["repo_scan"] or {}, r["scores"], r["map"], r["auto_labels"]; repo = L["repo"] or {}; O = r["official"]
+    L, P, S, K, M, A = r["links"], r["paper"], r["repo_scan"] or {}, r["scores"], r["map"], r["auto_labels"]; repo = L["repo"] or {}; O = r["source_text"]; G = r["origin"]
     lk = lambda xs: [[x["url"], x["pages"][:2], int(x["likely_own"])] for x in xs]
     data.append({"id": r["arxiv_id"], "t": r["title"], "au": (O.get("authors") or [])[:12], "pres": r["labels"]["presentation"], "trk": r["labels"]["track"], "diff": r["labels"]["difficulty"],
                  "kind": r["labels"]["claim_kind"], "pages": P["pages"], "mb": P["main_body_pages"], "cpg": P["claim_page"], "capp": bool(P["claim_in_appendix"]), "mins": r1(P["read_mins"]),
-                 "refs": P.get("reference_count"), "loc": P.get("claim_location_check") or "", "cst": P.get("code_statements") or {}, "rec": L.get("official_claim_record"), "appm": P.get("appendix_mentions") or {},
+                 "refs": P.get("reference_count"), "loc": P.get("claim_location_check") or "", "cst": P.get("code_statements") or {}, "rec": L.get("hackathon_record"), "rpage": L.get("hackathon_space_page"), "srcs": G["sources"], "rev": G["review"], "ac": G["author_code_flag"], "acx": O.get("author_code_text") or "", "cr": O.get("compute_reported") or "", "prp": O.get("paper_reports") or "", "rif": O.get("reproduced_if") or "", "task": O.get("task") or "", "fig": bool(G["has_figure"]), "prov": G["provenance"], "appm": P.get("appendix_mentions") or {},
                  "rd": r1(K["readability"]), "tk": r1(K["turnkey"]), "ck": r1(K["checkability"]), "ckw": K["checkability_why"], "hw": P["hardware_mentions"], "hosted": P["names_hosted_model"],
                  "repo": repo.get("url"), "rs": repo.get("status") or "no_link_found", "rvia": repo.get("found_via"), "rconf": repo.get("confidence"), "rdate": (repo.get("head_date") or "")[:10], "rsha": (repo.get("head_sha") or "")[:8],
                  "npy": S.get("n_python_files"), "deps": S.get("dependency_files") or [], "hard": S.get("blockers") or {}, "soft": S.get("friction") or {}, "boost": S.get("good_signs") or {}, "ign": S.get("ignored_matches") or {},
@@ -31,7 +31,7 @@ for r in recs:
                  "gh": lk(L["github_in_pdf"]), "hf": lk(L["huggingface_in_pdf"]), "pp": lk(L["project_pages"]), "anon": lk(L["anonymous_code"]), "orv": L.get("openreview"), "pwc": L.get("papers_with_code"),
                  "sc": M["topic"], "scl": M["topic_name"], "tops": A["topics"], "areas": A["areas"], "x": M["x"], "y": M["y"], "nb": M["similar"],
                  "src": r["claim_source"] or "", "claim": O.get("claim") or "", "metric": O.get("metric") or "", "cmp": O.get("comparison") or "", "crit": O.get("falsification_criterion") or "",
-                 "txt": " ".join(" ".join(str(x or "") for x in (O.get("claim"), O.get("comparison"), O.get("metric"), O.get("method"), O.get("background"))).lower().replace("-", " ").split())[:2600]})
+                 "txt": " ".join(" ".join(str(x or "") for x in (O.get("claim"), O.get("comparison"), O.get("metric"), O.get("method"), O.get("background"), O.get("task"))).lower().replace("-", " ").split())[:2600]})
 HTML = r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NeurIPS 2026 Reproduction Paper Map</title>
 <style>
@@ -95,7 +95,7 @@ a{color:var(--blue)}details.fold{margin-top:5px}details.fold>summary{cursor:poin
 <details class="fold" id="fFilt"><summary>Hide papers I cannot work with <span class="mut" id="nFilt"></span></summary>
 <div class="row" id="cons"></div>
 <div class="row"><label><input type="checkbox" id="c_match"> show only papers matching my interests</label><label><input type="checkbox" id="mfirst" checked> list matching papers first</label></div>
-<div class="row"><label>Topic <select id="fTop"><option value="">all</option></select></label><label>Track <select id="fTrk"><option value="">all</option></select></label></div></details>
+<div class="row"><label>Topic <select id="fTop"><option value="">all</option></select></label><label>Track <select id="fTrk"><option value="">all</option></select></label><label>Listed in <select id="fSrc"><option value="">all</option></select></label><label>Atlas review <select id="fRev"><option value="">all</option></select></label></div></details>
 <details class="fold" id="wts"><summary>Change how "my score" is weighted <span class="mut">— equal weights by default; there is no built-in ranking</span></summary>
 <div class="row"><span class="mut">Presets:</span><button data-pre="bal">Equal weights</button><button data-pre="quick">Quick start</button><button data-pre="run">Runnable repo only</button><button data-pre="talk">Orals &amp; spotlights</button><button data-pre="topic">Just my interests</button></div>
 <div id="sl"></div></details>
@@ -106,12 +106,19 @@ a{color:var(--blue)}details.fold{margin-top:5px}details.fold>summary{cursor:poin
 <div class="row"><button id="bOnly">Show only shortlist</button><button id="share">Copy link to these settings</button><button id="csv">Download ranked CSV</button><button id="reset">Reset all</button><span class="mut" id="msg"></span></div></details>
 <details class="fold about"><summary>What the numbers and labels mean, and where they come from</summary>
 <p><b>No code was run to produce anything on this page.</b> Scripts read each paper's PDF and a shallow copy of its repository. Nobody has measured how well these scores predict whether a paper reproduces. Click a paper to see the evidence behind its numbers.</p>
-<table><tr><th>Label</th><th>Who assigned it</th><th>How it reached this page</th></tr>
-<tr><td>Oral / spotlight / poster, track</td><td>The NeurIPS 2026 programme committee</td><td>Copied unchanged from the hackathon's official claim list</td></tr>
-<tr><td>Standard / "harder than most", the claim to verify, table-or-figure, metric</td><td>The hackathon organisers</td><td>Copied unchanged from the official claim list (hosted on Hugging Face)</td></tr>
+<table><tr><th>Label</th><th>Who assigned it</th><th>Where this page got it</th><th>Why it may be missing</th></tr>
+<tr><td>Oral / spotlight / poster, track</td><td>The NeurIPS 2026 programme committee</td><td>The hackathon dataset (parquet), copied unchanged</td><td>Only the 1,000 papers in that dataset have it. The 1,075 papers added later in the Space do not, so the page shows no badge and gives them a middle score on this weight</td></tr>
+<tr><td>Standard / "harder than most"</td><td>The hackathon organisers</td><td>The same dataset</td><td>Same 1,000 papers only. The Space's own data has no difficulty field</td></tr>
+<tr><td>Claim, where it is, task</td><td>The Space: its README says they come from the claim atlas (AdithyaSK/paper2env-claim-atlas), one reviewed claim per paper</td><td>The Space's JSON files, copied unchanged</td><td>Always present. Where the claim says "Section 5" with no table or figure, the table-or-figure label stays empty</td></tr>
+<tr><td>Metric</td><td>The Space (atlas)</td><td>Space JSON "details"</td><td>Present for 2,055 of 2,075 papers. Missing for the 17 papers that are in both the Space's extra list and the dataset, and for the 3 hand-written ones (the page then says "not stated by the source")</td></tr>
+<tr><td>Compared against, falsified if</td><td>The Space (atlas)</td><td>Space JSON "details"</td><td>Present only for 983 papers, the ones that were in the dataset's first batch. The Space does not give them for the 764 added from the updated atlas, the 325 in its extra list or the 3 hand-written ones, so the page says "not stated by the source"</td></tr>
+<tr><td>Counts as reproduced if, The paper reports</td><td>The Space (atlas)</td><td>Space JSON "details"</td><td>Only for the 764 papers added from the updated atlas and the 325 in its extra list (the 3 hand-written papers have "The paper reports" only). The 983 first-batch papers have the falsification text instead</td></tr>
+<tr><td>Compute the authors report, author-code text</td><td>The Space (atlas)</td><td>Space JSON "details"</td><td>Compute is missing for 104 papers and author-code text for 2 hand-written ones; the Space does not give a reason</td></tr>
+<tr><td>Atlas review: continue / revise / blocked</td><td>The claim atlas, shown through the Space</td><td>Space JSON "review"</td><td>Present for 983 papers. Not given for the 764 added from the updated atlas, the extra list or the hand-written papers. The atlas does not define the three words, so this page only filters on them and never scores them</td></tr>
+<tr><td>Claim image</td><td>The Space</td><td>Not shown here; see the hackathon record link</td><td>The 325 papers in the Space's extra list have no cropped image and no caption</td></tr>
 <tr><td>Topics and areas (dashed, italic)</td><td>Nobody — computed by this tool from the text</td><td>Automatic and rough. A paper can carry several, or none</td></tr>
 <tr><td>Turnkey, checkable, read time, match, my score</td><td>Nobody — heuristics of this tool</td><td>Rules are listed in the project README</td></tr></table>
-<p>Nothing here comes from the paper authors' own keywords (the claim list has none) or from Papers with Code. That site has its own categories for NeurIPS 2026 papers; they are not used here because the site does not permit automated collection. Only the link to each paper's page is shown.</p>
+<p>Nothing here comes from the paper authors' own keywords. The Space also carries an area and tags taken from Papers with Code tasks; they are kept in the data tables but not used on this page, because that site does not permit automated collection.</p>
 <p><b>Turnkey 0–10</b>: how runnable the repository looks. Starts at 3; +1 per good sign (Hugging Face data or weights loaded in code, lock file, Dockerfile, eval script, reproduce script); −1 or −2 per friction (Google Drive downloads, C++/CUDA build, gated data, video scraping, no dependency file, very short README). <b>0</b> only when there are no code files, the README says the code is not released, or the method under test is a hosted closed model. <b>"no repo found"</b> = no GitHub link in the PDF or on its project page; the code may still exist.</p>
 <p><b>Checkable 0–10</b>: how cleanly you can tell whether you matched the claim (exact numbers in a table, a reported spread, few benchmarks). <b>Read</b>: estimated minutes for abstract + method + setup.</p>
 <p><b>Match</b>: an <span class="good">exact</span> match means your word appears (at the start of a word) in the title (100%) or in the claim, method or background (70%). A <span class="sem">related</span> match (up to 60%) means the paper's text is unusually close in meaning to your word, judged by a text-embedding model; it is approximate and can be wrong.</p>
@@ -122,11 +129,12 @@ a{color:var(--blue)}details.fold{margin-top:5px}details.fold>summary{cursor:poin
 <footer id="foot"><b>Data and sources</b> ·
  <a href="https://huggingface.co/datasets/gitgithan/neurips2026-repro-map-evidence" target="_blank" title="everything shown on this page as one table: CSV and JSON, one row per paper">This page's data (CSV / JSON)</a> ·
  <a href="https://github.com/gitgithan/neurips2026-repro-map" target="_blank" title="the scripts that produced the data, every rule explained, and how to rebuild it">Code and method</a> ·
- Built from: <a href="https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers" target="_blank" title="papers, labels, claims, metrics and falsification criteria; copied unchanged at revision __REV__">the organisers' claim dataset</a>,
+ Built from: <a href="https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/papers" target="_blank" title="the paper list, claims, metrics, falsification criteria and review status; copied unchanged at revision __SREV__">the hackathon Space</a> (claims; itself built from <a href="https://huggingface.co/spaces/AdithyaSK/paper2env-claim-atlas" target="_blank">the claim atlas</a> and <a href="https://paperswithcode.com" target="_blank">Papers with Code</a> tasks), <a href="https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers" target="_blank" title="presentation, track, difficulty, background and method for the 1,000 papers it covers; copied unchanged at revision __REV__">the hackathon dataset</a>,
  each paper's <a href="https://arxiv.org/" target="_blank">arXiv</a> PDF and the authors' public GitHub repositories ·
  <span class="mut">No code was run to produce these scores · snapshot of __DATE__</span></footer>
 <script>
 const D=__DATA__, VOC=__VOC__, DIM=__DIM__;
+const SRCS=[['both','the Space and the parquet dataset',r=>r.srcs.includes('dataset_parquet')],['space','the Space only',r=>!r.srcs.includes('dataset_parquet')]],REVS=[['continue','continue',r=>r.rev==='continue'],['revise','revise',r=>r.rev==='revise'],['blocked','blocked',r=>r.rev==='blocked'],['none','not reviewed',r=>!r.rev]];
 const dec=s=>new Int8Array(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer), E=dec("__ES__"), TV=dec("__TV__");
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const IDX=Object.fromEntries(D.map((r,i)=>[r.id,i])), VIDX=Object.fromEntries(VOC.map((v,i)=>[v[0],i])); const SEMN={}; D.forEach(r=>SEMN[r.sc]=r.scl);
@@ -166,7 +174,7 @@ function score(){const T=terms(),L=S.likes.map(id=>IDX[id]),useM=T.length||L.len
   RX.forEach((x,ti)=>{const v=x.test(tl)?1:x.test(r.txt)?.7:0;if(v){n++;INFO[ti].exact++;kw=Math.max(kw,v);r.kwhit.push(T[ti])}else if(ZS[ti]){const s=Math.min(.6,Math.max(0,(ZS[ti][i]-2.2)/1.8*.6));if(s>=.1){INFO[ti].rel++;sm=Math.max(sm,s);r.semhit.push(T[ti])}}});
   if(n>1)kw=Math.min(1,kw+.15*(n-1));let lk=0;ZL.forEach((z,li)=>{lk=Math.max(lk,L[li]===i?1:Math.min(1,Math.max(0,(z[i]-1.5)/2)))});
   r.match=useM?Math.max(kw,sm,lk):null;
-  const c=[(r.tk??0)/10,(r.ck??5)/10,(r.rd??5)/10,r.pres==='oral'?1:r.pres==='spotlight'?.5:0,r.diff==='standard'?1:0,r.match??0];
+  const c=[(r.tk??0)/10,(r.ck??5)/10,(r.rd??5)/10,r.pres==='oral'?1:r.pres==='spotlight'?.5:r.pres==='poster'?0:.5,r.diff==='standard'?1:r.diff==='harder'?0:.5,r.match??0];
   r.parts=c.map((x,k)=>(k===MI&&!useM?0:x*w[k])/den*100);r.score=Math.round(r.parts.reduce((a,b)=>a+b,0)*10)/10;r.base=Math.round((r.score-r.parts[MI])*10)/10});
  S.mf=useM&&$('#mfirst').checked;[...D].sort(byScore).forEach((r,k)=>r.rank=k+1);status(T,L,useM);suggest(useM)}
 const tier=r=>r.kwhit&&r.kwhit.length?2:r.match>0?1:0;   // exact word > related by meaning or similar to a starred paper > no match
@@ -188,20 +196,20 @@ function suggest(useM){const free=r=>!S.short.includes(r.id)&&pass(r,true),chip=
  D.filter(r=>!(r.match>0)&&!mine.has(r.sc)&&free(r)&&r.rs==='cloned'&&!NK(r.hard)).sort((a,b)=>b.base-a.base).forEach(r=>{if(far.length<5&&!seen.has(r.sc)){seen.add(r.sc);far.push(r)}});
  $('#sugFar').innerHTML=far.map(chip).join('')||'<span class="mut">Your interests already touch every topic, so there is nothing far away to suggest.</span>';$('#sugnote').textContent=`— ${Math.min(5,M.length)} close to your interests, ${far.length} different (click to open)`}
 // ---- filters + table
-[...new Set(D.map(r=>r.sc))].sort((a,b)=>a-b).forEach(c=>$('#fTop').add(new Option(SEMN[c],c)));[...new Set(D.map(r=>r.trk))].sort().forEach(c=>$('#fTrk').add(new Option(c,c)));
+[...new Set(D.map(r=>r.sc))].sort((a,b)=>a-b).forEach(c=>$('#fTop').add(new Option(SEMN[c],c)));[...new Set(D.map(r=>r.trk).filter(Boolean))].sort().forEach(c=>$('#fTrk').add(new Option(c,c)));$('#fTrk').add(new Option('not given by the source','-'));SRCS.forEach(([k,l,f])=>$('#fSrc').add(new Option(l+' ('+D.filter(f).length+')',k)));REVS.forEach(([k,l,f])=>$('#fRev').add(new Option(l+' ('+D.filter(f).length+')',k)));
 function pass(r,noOnly){const q=$('#q').value.toLowerCase();
- if($('#fTop').value!==''&&String(r.sc)!==$('#fTop').value)return false;if($('#fTrk').value&&r.trk!==$('#fTrk').value)return false;if(S.sem!=null&&colKey(r)!==S.sem)return false;
+ if($('#fTop').value!==''&&String(r.sc)!==$('#fTop').value)return false;if($('#fTrk').value&&(r.trk||'-')!==$('#fTrk').value)return false;{const a=SRCS.find(x=>x[0]===$('#fSrc').value);if(a&&!a[2](r))return false;const b=REVS.find(x=>x[0]===$('#fRev').value);if(b&&!b[2](r))return false}if(S.sem!=null&&colKey(r)!==S.sem)return false;
  for(const c of CONS)if(S.cons[c[0]]&&c[2](r))return false;if($('#c_match').checked&&!(r.match>0))return false;if(S.only&&!noOnly&&!S.short.includes(r.id))return false;
  if(q&&!(r.t.toLowerCase().includes(q)||r.id.includes(q)))return false;return true}
-const badges=r=>`<span title="Assigned by the NeurIPS 2026 programme committee; copied from the claim list"><span class="src">NeurIPS</span><span class="b ${r.pres}">${r.pres.toUpperCase()}</span><span class="b trk">${esc(r.trk)}</span></span> <span title="Assigned by the hackathon organisers in the official claim list"><span class="src">Hackathon</span><span class="b ${r.diff}">${r.diff==='harder'?'HARDER THAN MOST':'standard'}</span><span class="b mut">${r.kind} claim</span></span>`;
+const badges=r=>`${r.pres||r.trk?`<span title="Assigned by the NeurIPS 2026 programme committee; copied from the dataset"><span class="src">NeurIPS</span>${r.pres?`<span class="b ${r.pres}">${r.pres.toUpperCase()}</span>`:''}${r.trk?`<span class="b trk">${esc(r.trk)}</span>`:''}</span> `:''}${r.diff?`<span title="Assigned by the hackathon organisers in the dataset"><span class="src">Hackathon</span><span class="b ${r.diff}">${r.diff==='harder'?'HARDER THAN MOST':'standard'}</span></span> `:''}<span title="From the Space: the claim atlas review of this paper's claim. The atlas does not define these words, so this tool shows them and does not score them."><span class="src">Atlas</span><span class="b mut">${r.rev?'review: '+esc(r.rev):'not reviewed'}</span>${r.kind?`<span class="b mut">${r.kind} claim</span>`:''}</span>`;
 const autos=r=>`<span title="Computed by this tool from the paper's text. Automatic and rough; a paper can have several or none. Not assigned by the authors, NeurIPS, the hackathon or Papers with Code."><span class="src">Auto</span>${r.tops.map(t=>`<span class="b auto">${esc(t)}</span>`).join('')}${r.areas.map(t=>`<span class="b auto" style="color:#ffd27a">${esc(t)}</span>`).join('')}</span>`;
-const claimLinks=r=>`<a href="${esc(r.rec)}" target="_blank" title="this paper's record in the official claim list, with the picture of the claimed table or figure">official record</a>`;
+const claimLinks=r=>`<a href="${esc(r.rec)}" target="_blank" title="${r.srcs.includes('dataset_parquet')?"this paper's row in the hackathon dataset":"this paper's page in the hackathon Space"}">hackathon record</a>`;
 const repo=r=>r.repo?`<a href="${esc(r.repo)}" target="_blank">repo</a>`:`<span class="mut">no repo found</span>`;
 const tkc=r=>r.rs!=='cloned'?`<span class="mut">– (${r.rs==='dead'?'repo link dead':'no repo found'})</span>`:NK(r.hard)?`<span class="bad">0 — ${esc(Object.keys(r.hard).map(nice).join(', '))}</span>`:`${r.tk}`;
 const bar=r=>`<span class="bar" style="width:${Math.max(4,Math.round(r.score*.6))}px" title="${W.map((w,k)=>w[1]+': '+r.parts[k].toFixed(1)).join('\n')}">${r.parts.map((p,k)=>p>0?`<i style="width:${p/Math.max(r.score,.1)*100}%;background:${W[k][2]}"></i>`:'').join('')}</span>`;
 const COLS=[
  ['rank','#','','Position in the current order. With interests typed and “matching first” on: matches first, then my score. Otherwise: my score.'],
- ['t','Paper','','Title, arXiv id, code repository if one was found, and the organisers’ official record. Green words are your interests found in the paper; blue “≈” words are related by meaning.'],
+ ['t','Paper','','Title, arXiv id, code repository if one was found, and the hackathon record. Green words are your interests found in the paper; blue “≈” words are related by meaning.'],
  ['labels','Labels','hidem','NEURIPS: oral / spotlight / poster and track, decided by the conference. HACKATHON: difficulty and table-or-figure claim, set by the hackathon organisers. AUTO (dashed): topics and areas computed by this tool from the text; a paper can have several.'],
  ['mins','Read','hidem','Estimated minutes to read the abstract, method and experimental setup: word count ÷ 200 per minute, up to 50% longer for equation-heavy papers. Click to sort, shortest first.'],
  ['tk','Turnkey','','How runnable the code repository LOOKS, 0–10, from reading its files (nothing was run). Starts at 3; +1 per good sign such as data or weights that download themselves, a lock file, a Dockerfile, an eval or reproduce script; −1 or −2 per friction such as manual downloads, a C++/CUDA build or gated data. 0 = a blocker. “–” = no repository found.'],
@@ -222,7 +230,7 @@ function render(){score();const rows=D.filter(r=>pass(r)).sort((a,b)=>{if(S.sort
  $('#stars').innerHTML=S.likes.length?S.likes.map(id=>`<span class="chip star" data-open="${id}" title="${esc(D[IDX[id]].t)} — click to open, ✕ to unstar"><b>★</b> ${esc(D[IDX[id]].t.slice(0,26))}… <i data-unlike="${id}" title="Unstar">✕</i></span>`).join(''):'<span class="mut">press ☆ on a paper to rank similar papers higher — starred papers stay listed here</span>';$('#bUnstar').style.display=S.likes.length>1?'':'none';
  $('#short').innerHTML=S.short.length?S.short.map((id,i)=>`<span class="chip" data-open="${id}" title="${esc(D[IDX[id]].t)}">${i+1}. ${esc(D[IDX[id]].t.slice(0,22))}… <i data-rm="${id}">✕</i></span>`).join(''):'<span class="mut">press + on up to 5 papers, then compare them</span>';$('#shortn').textContent=S.short.length?S.short.length+' of 5':'';$('#shortn').style.color=S.short.length>=5?'var(--acc)':'';
  $('#bOnly').classList.toggle('on',S.only);W.forEach(([k],i)=>{$('#w_'+k).value=S.w[i];$('#v_'+k).textContent=S.w[i]});
- CONS.forEach(c=>{$('#c_'+c[0]).checked=!!S.cons[c[0]]});const nf=CONS.filter(c=>S.cons[c[0]]).length+($('#c_match').checked?1:0)+($('#fTop').value!==''?1:0)+($('#fTrk').value?1:0);$('#nFilt').textContent=nf?`— ${nf} active, hiding ${D.length-rows.length} papers`:'— no repository, gated data, hosted model, …';VIS=D.map(r=>pass(r));draw();legend();save()}
+ CONS.forEach(c=>{$('#c_'+c[0]).checked=!!S.cons[c[0]]});const nf=CONS.filter(c=>S.cons[c[0]]).length+($('#c_match').checked?1:0)+($('#fTop').value!==''?1:0)+($('#fTrk').value?1:0)+($('#fSrc').value?1:0)+($('#fRev').value?1:0);$('#nFilt').textContent=nf?`— ${nf} active, hiding ${D.length-rows.length} papers`:'— no repository, gated data, hosted model, …';VIS=D.map(r=>pass(r));draw();legend();save()}
 // ---- map
 const PAL=['#6ea8fe','#ffb000','#3ecf8e','#ff8fab','#c9b6ff','#f97316','#5eead4','#ff6b6b','#a3e635','#e879f9','#38bdf8','#fbbf24','#94a3b8','#fb7185'];
 const tkKey=r=>r.rs!=='cloned'?'no repo found':r.tk>=7?'turnkey 7-10':r.tk>=4?'turnkey 4-6':'turnkey 0-3',tkCol={'no repo found':'#5b6578','turnkey 7-10':'#3ecf8e','turnkey 4-6':'#ffb000','turnkey 0-3':'#ff6b6b'};
@@ -301,12 +309,12 @@ function select(id,scroll){S.sel=id;const r=D[IDX[id]];V.cx=r.x;V.cy=r.y;if(!scr
  <h3>${esc(r.t)}</h3><div class="mut" style="font-size:12px">${esc(r.au.join(', '))}</div>
  <div style="margin:6px 0 2px">${badges(r)} ${autos(r)}</div>
  <div class="row"><button data-short="${r.id}" class="${S.short.includes(r.id)?'on':''}">${S.short.includes(r.id)?'✓ on my shortlist':'+ add to my shortlist'}</button><button data-like="${r.id}" class="${S.likes.includes(r.id)?'on':''}">${S.likes.includes(r.id)?'★ starred — click to unstar':'☆ star: show me more like this'}</button>
-  <a class="pill" href="https://arxiv.org/abs/${r.id}" target="_blank">arXiv</a><a class="pill" href="https://arxiv.org/pdf/${r.id}" target="_blank">PDF</a>${r.repo?`<a class="pill" href="${esc(r.repo)}" target="_blank">Code</a>`:''}${r.orv?`<a class="pill" href="${esc(r.orv)}" target="_blank" title="reviews, and where to ask the authors">OpenReview</a>`:''}<a class="pill" href="${esc(r.rec)}" target="_blank" title="this paper's record in the organisers' dataset, with their picture of the claimed table or figure">Official record</a></div>
+  <a class="pill" href="https://arxiv.org/abs/${r.id}" target="_blank">arXiv</a><a class="pill" href="https://arxiv.org/pdf/${r.id}" target="_blank">PDF</a>${r.repo?`<a class="pill" href="${esc(r.repo)}" target="_blank">Code</a>`:''}${r.orv?`<a class="pill" href="${esc(r.orv)}" target="_blank" title="reviews, and where to ask the authors">OpenReview</a>`:''}<a class="pill" href="${esc(r.rec)}" target="_blank" title="${r.srcs.includes('dataset_parquet')?"this paper's row in the hackathon dataset (with their picture of the claimed table or figure)":"this paper's page in the hackathon Space"}">Hackathon record</a>${r.srcs.includes('dataset_parquet')?`<a class="pill" href="${esc(r.rpage)}" target="_blank">Space page</a>`:''}</div>
  <div class="tiles">${tiles}</div>
  <h4>In your way${I.length?` (${I.length})`:''}</h4>${I.length?I.map(([t,w])=>`<div class="issue"><b>${t}</b><div>${w}</div></div>`).join(''):'<div class="issue ok"><b>Nothing was flagged</b><div>Not a guarantee: only the checks described in the README were made.</div></div>'}
- <h4>The claim <span class="mut" style="text-transform:none;letter-spacing:0">— copied word for word from the organisers' dataset</span></h4>
- <dl class="dl"><dt>Where</dt><dd><b>${esc(r.src)}</b>${okLoc||r.loc.startsWith('not checked')?'':` <span class="bad">— ${esc(r.loc)}; go by the picture in the official record</span>`}</dd>
-  <dt>Claim</dt><dd>${esc(r.claim)}</dd><dt>Metric</dt><dd>${esc(r.metric)||'–'}</dd><dt>Compared against</dt><dd>${esc(r.cmp)||'–'}</dd><dt>Falsified if</dt><dd>${esc(r.crit)||'–'}</dd>
+ <h4>The claim <span class="mut" style="text-transform:none;letter-spacing:0">— copied word for word from the hackathon Space</span></h4>
+ <dl class="dl"><dt title="where in the paper the Space says the claim is; from the claim atlas">Where</dt><dd><b>${esc(r.src)}</b>${okLoc||r.loc.startsWith('not checked')?'':` <span class="bad">— ${esc(r.loc)}; go by the picture in the hackathon record</span>`}</dd>
+  <dt title="the claim text, from the Space (claim atlas)">Claim</dt><dd>${esc(r.claim)}</dd><dt title="from the Space's details; missing for 20 papers whose Space entry has none">Metric</dt><dd>${esc(r.metric)||'<span class="mut">not stated by the source</span>'}</dd><dt title="from the Space's details; present only for the 983 first-batch papers; the Space does not give it for the others">Compared against</dt><dd>${esc(r.cmp)||'<span class="mut">not stated by the source</span>'}</dd><dt title="from the Space's details; present only for the same 983 papers">Falsified if</dt><dd>${esc(r.crit)||'<span class="mut">not stated by the source</span>'}</dd>${r.rif?`<dt>Counts as reproduced if</dt><dd>${esc(r.rif)}</dd>`:''}${r.prp?`<dt>The paper reports</dt><dd>${esc(r.prp)}</dd>`:''}${r.cr?`<dt>Compute the authors report</dt><dd>${esc(r.cr)}</dd>`:''}${r.acx?`<dt>Author code (Space text)</dt><dd>${esc(r.acx)}</dd>`:''}${r.task?`<dt>Task</dt><dd>${esc(r.task)}</dd>`:''}<dt>Where this came from</dt><dd class="mut">${esc(r.prov)}</dd>
   <dt>Checkable</dt><dd>${r.ck}/10 <span class="mut">${esc(r.ckw.join(' · '))||'no adjustments'}</span></dd></dl>
  <details class="sec"${scanned?' open':''}><summary>Code and links found in the paper (${nLinks})</summary>
   <div class="sub">Code repository</div>${repoLine}
@@ -351,7 +359,7 @@ $('#cons').innerHTML=CONS.map(c=>`<label><input type="checkbox" id="c_${c[0]}"> 
 $('#sl').innerHTML=W.map(([k,l,col])=>`<label><span><span class="sw" style="background:${col}"></span>${l}</span><span><input type="range" min="0" max="10" step="1" id="w_${k}"> <b id="v_${k}"></b></span></label>`).join('');
 W.forEach(([k],i)=>$('#w_'+k).oninput=e=>{S.w[i]=+e.target.value;render()});
 document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{S.w=PRE[b.dataset.pre].slice();render()});
-['fTop','fTrk'].forEach(i=>$('#'+i).onchange=render);$('#q').oninput=render;$('#mfirst').onchange=render;$('#c_match').onchange=render;
+['fTop','fTrk','fSrc','fRev'].forEach(i=>$('#'+i).onchange=render);$('#q').oninput=render;$('#mfirst').onchange=render;$('#c_match').onchange=render;
 let tmr;$('#int').oninput=()=>{typing();clearTimeout(tmr);tmr=setTimeout(render,160)};$('#int').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();render();$('#tw').scrollTop=0}};
 $('#fCol').onchange=()=>{S.sem=null;render()};$('#bLinks').onclick=()=>{S.links=!S.links;$('#bLinks').classList.toggle('on');draw()};
 $('#ordnote').onclick=e=>{if(e.target.id==='ordScore'){$('#mfirst').checked=false;S.sort='score';S.dir=-1;render()}if(e.target.id==='ordMatch'){$('#mfirst').checked=true;S.sort='score';S.dir=-1;render();$('#tw').scrollTop=0}};
@@ -404,6 +412,6 @@ load();render();
 OUT = ROOT / "index.html"
 html = (HTML.replace("__DATA__", json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/"))
             .replace("__VOC__", json.dumps(VOC, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/"))
-            .replace("__REV__", (recs[0]["official"].get("dataset_revision") or "")[:8]).replace("__DATE__", __import__("time").strftime("%-d %B %Y", __import__("time").gmtime())).replace("__ES__", b64(ES)).replace("__TV__", b64(TV)).replace("__DIM__", str(ES.shape[1])))
+            .replace("__REV__", recs[0]["origin"]["dataset_revision"][:8] if recs[0]["origin"]["dataset_revision"] else next(r["origin"]["dataset_revision"] for r in recs if r["origin"]["dataset_revision"])[:8]).replace("__SREV__", recs[0]["origin"]["space_revision"][:8]).replace("__DATE__", __import__("time").strftime("%-d %B %Y", __import__("time").gmtime())).replace("__ES__", b64(ES)).replace("__TV__", b64(TV)).replace("__DIM__", str(ES.shape[1])))
 OUT.write_text(html)
 print(f"wrote {OUT.name}: {len(data)} papers, {len(VOC)} search terms, {OUT.stat().st_size/1e6:.2f} MB")

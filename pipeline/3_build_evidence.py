@@ -61,11 +61,18 @@ for r in claims:
         "arxiv_id": aid, "title": r["title"],
         "labels": {"presentation": r["presentation"], "track": r["track"], "difficulty": r["difficulty"], "claim_kind": r["image_kind"]},
         "claim_source": r.get("claim_source"),     # where the organisers say the claim is, e.g. "Table 2, page 6"
-        # copied unchanged from the organisers' dataset so that a row can be read on its own; that dataset is the authority
-        "official": {"authors": r.get("authors") or [], "background": r.get("background"), "method": r.get("method"), "claim": r.get("claim"), "claim_caption": r.get("caption"),
-                     "metric": r.get("metric"), "comparison": r.get("comparison"), "falsification_criterion": r.get("falsification_criterion"),
-                     "copied_from": "https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers", "dataset_revision": r.get("dataset_revision")},
-        "links": {"official_claim_record": f"https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers/viewer/default/train?row={r['row']}" if r.get("row") is not None else None,
+        # Text copied unchanged from the hackathon's two public sources so that a row can be read on its own. Claim text comes ONLY from the Space
+        # (claim_atlas); the parquet dataset adds just presentation, track, difficulty, background, method (see claims.json "provenance").
+        "source_text": {"authors": r.get("authors") or [], "background": r.get("background"), "method": r.get("method"), "claim": r.get("claim"), "claim_caption": r.get("caption"),
+                     "metric": r.get("metric"), "comparison": r.get("comparison"), "falsification_criterion": r.get("falsification_criterion"), "task": r["atlas"].get("task"),
+                     "author_code_text": r["atlas"]["extra"].get("author_code"), "compute_reported": r["atlas"]["extra"].get("compute_reported"),
+                     "paper_reports": r["atlas"]["extra"].get("paper_reports"), "reproduced_if": r["atlas"]["extra"].get("reproduced_if")},
+        "origin": {"sources": r["sources"], "provenance": r["provenance"], "text_basis": r["text_basis"], "review": r["atlas"]["review"], "area": r["atlas"]["area"], "tags": r["atlas"]["tags"],
+                   "author_code_flag": r["atlas"]["has_author_code_flag"], "has_figure": r["atlas"]["has_figure"], "arxiv_version": r["atlas"]["arxiv_version"],
+                   "copied_from": {"space": "https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/papers", "dataset": "https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers"},
+                   "space_revision": r["source_revisions"]["space"], "dataset_revision": r["source_revisions"]["dataset_parquet"]},
+        "links": {"hackathon_record": f"https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers/viewer/default/train?row={r['official']['row']}" if r.get("official") else f"https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/papers#{aid}",
+                  "hackathon_space_page": f"https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/papers#{aid}",
                   "arxiv": r.get("arxiv_url"), "pdf": f"https://arxiv.org/pdf/{aid}", "openreview": r.get("openreview_url"), "papers_with_code": r.get("papers_with_code_url"),
                   "repo": repo, "github_in_pdf": links("github"), "huggingface_in_pdf": links("hf"), "project_pages": links("project_page"), "anonymous_code": links("anonymous4open"),
                   "github_on_project_page": (pages.get(aid) or {}).get("github_links") or []},
@@ -87,7 +94,7 @@ for r in claims:
     })
 
 # ---- map: embedding of title + claim only -> 2D layout, nearest neighbours, automatic topic names
-SRC = {c["arxiv_id"]: c for c in claims}     # the organisers' rows; their text columns are copied into each record's "official" block
+SRC = {c["arxiv_id"]: c for c in claims}     # the organisers' rows; their text columns are copied into each record's "source_text" block
 texts = [f"{r['title']}. {SRC[r['arxiv_id']]['claim']}" for r in recs]; emb_path = DATA / "embeddings.npy"
 if args.no_embed and emb_path.exists() and np.load(emb_path).shape[0] == len(texts): emb = np.load(emb_path); print("embeddings: reused", emb.shape)
 else:
@@ -102,7 +109,11 @@ sim = emb @ emb.T; np.fill_diagonal(sim, -1); nb = np.argsort(-sim, axis=1)[:, :
 xy = umap.UMAP(n_components=2, n_neighbors=MAP["umap_neighbors"], min_dist=MAP["umap_min_dist"], spread=1.5, metric="cosine", random_state=MAP["seed"]).fit_transform(emb)
 xy = xy - xy.mean(0); xy = xy / np.abs(xy).max()
 lab = KMeans(n_clusters=MAP["topics"], random_state=0, n_init=10).fit_predict(emb)
-tf = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), min_df=3, max_df=0.25, token_pattern=r"[A-Za-z][A-Za-z-]{2,}")
+# words that describe how a claim is phrased, not what the paper is about ("X reaches Y versus Z"); left out of the topic names only, not of the clustering
+CLAIM_WORDS = {"reaches", "reach", "reached", "versus", "best", "outperforms", "outperform", "achieves", "achieve", "achieved", "improves", "improve", "improved", "improvement",
+               "higher", "lower", "compared", "baseline", "baselines", "reported", "reports", "report", "paper", "results", "result", "claim", "claims", "table", "figure", "score", "scores", "gains", "gain", "reproduce", "reproduced", "reproduction", "reproducing"}
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+tf = TfidfVectorizer(stop_words=sorted(set(ENGLISH_STOP_WORDS) | CLAIM_WORDS), ngram_range=(1, 2), min_df=3, max_df=0.25, token_pattern=r"[A-Za-z][A-Za-z-]{2,}")
 X = tf.fit_transform([f"{r['title']} {r['title']} {SRC[r['arxiv_id']]['claim']}" for r in recs]); vocab = np.array(tf.get_feature_names_out()); names = {}
 for k in range(MAP["topics"]):
     keep = []
@@ -121,7 +132,7 @@ for i, r in enumerate(recs):
 voc_vec, voc_meta = DATA / "search_vectors.npy", DATA / "search_terms.json"
 gloss = tomllib.loads((ROOT / "search_glossary.toml").read_text())["terms"]
 from sklearn.feature_extraction.text import CountVectorizer
-docs = [" ".join(str(x or "") for x in (r["title"], SRC[r["arxiv_id"]]["claim"], SRC[r["arxiv_id"]]["method"])) for r in recs]
+docs = [" ".join(str(x or "") for x in (r["title"], SRC[r["arxiv_id"]]["claim"], SRC[r["arxiv_id"]]["method"], SRC[r["arxiv_id"]]["atlas"]["task"])) for r in recs]
 cv = CountVectorizer(stop_words="english", ngram_range=(1, 2), min_df=3, max_df=0.3, binary=True, token_pattern=r"[A-Za-z][A-Za-z0-9+]{2,}")
 dfc = np.asarray(cv.fit_transform(docs).sum(0)).ravel(); cand = sorted(zip(cv.get_feature_names_out(), dfc), key=lambda t: -t[1])
 uni = [(t, int(c)) for t, c in cand if " " not in t][:5000]; bi = [(t, int(c)) for t, c in cand if " " in t and c >= 4][:1500]
@@ -158,11 +169,11 @@ CSV_COLUMNS = [
     ("presentation", "labels.presentation", lambda r: r["labels"]["presentation"]), ("track", "labels.track", lambda r: r["labels"]["track"]),
     ("difficulty", "labels.difficulty", lambda r: r["labels"]["difficulty"]), ("claim_kind", "labels.claim_kind", lambda r: r["labels"]["claim_kind"]),
     ("claim_source", "claim_source", lambda r: r["claim_source"]),
-    ("official_authors", "official.authors (joined)", lambda r: "; ".join(r["official"]["authors"])),
-    ("official_background", "official.background", lambda r: r["official"]["background"]), ("official_method", "official.method", lambda r: r["official"]["method"]),
-    ("official_claim", "official.claim", lambda r: r["official"]["claim"]), ("official_claim_caption", "official.claim_caption", lambda r: r["official"]["claim_caption"]), ("official_metric", "official.metric", lambda r: r["official"]["metric"]),
-    ("official_comparison", "official.comparison", lambda r: r["official"]["comparison"]),
-    ("official_falsification_criterion", "official.falsification_criterion", lambda r: r["official"]["falsification_criterion"]),
+    ("authors", "source_text.authors (joined)", lambda r: "; ".join(r["source_text"]["authors"])),
+    ("background", "source_text.background", lambda r: r["source_text"]["background"]), ("method", "source_text.method", lambda r: r["source_text"]["method"]),
+    ("claim", "source_text.claim", lambda r: r["source_text"]["claim"]), ("claim_caption", "source_text.claim_caption", lambda r: r["source_text"]["claim_caption"]), ("metric", "source_text.metric", lambda r: r["source_text"]["metric"]),
+    ("comparison", "source_text.comparison", lambda r: r["source_text"]["comparison"]),
+    ("falsification_criterion", "source_text.falsification_criterion", lambda r: r["source_text"]["falsification_criterion"]),
     ("repo_url", "links.repo.url", lambda r: _repo(r).get("url")), ("repo_status", "links.repo.status (no_link_found when links.repo is null)", lambda r: _repo(r).get("status") or "no_link_found"),
     ("repo_last_commit", "links.repo.head_date (date part)", lambda r: (_repo(r).get("head_date") or "")[:10]),
     ("turnkey", "scores.turnkey", lambda r: r["scores"]["turnkey"]), ("turnkey_basis", "scores.turnkey_basis", lambda r: r["scores"]["turnkey_basis"]),
@@ -183,7 +194,14 @@ CSV_COLUMNS = [
     ("huggingface_links_in_pdf", "links.huggingface_in_pdf (count)", lambda r: len(r["links"]["huggingface_in_pdf"])),
     ("project_page", "links.project_pages[0].url", lambda r: (r["links"]["project_pages"] or [{}])[0].get("url")),
     ("auto_topics", "auto_labels.topics (joined)", lambda r: "; ".join(r["auto_labels"]["topics"])), ("auto_areas", "auto_labels.areas (joined)", lambda r: "; ".join(r["auto_labels"]["areas"])),
-    ("official_claim_record", "links.official_claim_record", lambda r: r["links"]["official_claim_record"]),
+    ("hackathon_record", "links.hackathon_record", lambda r: r["links"]["hackathon_record"]),
+    ("sources", "origin.sources (joined)", lambda r: "; ".join(r["origin"]["sources"])), ("review", "origin.review", lambda r: r["origin"]["review"]),
+    ("area", "origin.area", lambda r: r["origin"]["area"]), ("tags", "origin.tags (joined)", lambda r: "; ".join(r["origin"]["tags"])),
+    ("task", "source_text.task", lambda r: r["source_text"]["task"]), ("author_code_flag", "origin.author_code_flag", lambda r: r["origin"]["author_code_flag"]),
+    ("author_code_text", "source_text.author_code_text", lambda r: r["source_text"]["author_code_text"]),
+    ("compute_reported", "source_text.compute_reported", lambda r: r["source_text"]["compute_reported"]),
+    ("paper_reports", "source_text.paper_reports", lambda r: r["source_text"]["paper_reports"]), ("reproduced_if", "source_text.reproduced_if", lambda r: r["source_text"]["reproduced_if"]),
+    ("has_figure", "origin.has_figure", lambda r: r["origin"]["has_figure"]),
     ("arxiv", "links.arxiv", lambda r: r["links"]["arxiv"]), ("openreview", "links.openreview", lambda r: r["links"]["openreview"]),
 ]
 with open(DATA / "papers_evidence.csv", "w", newline="") as f:
