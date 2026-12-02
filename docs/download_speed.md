@@ -57,12 +57,31 @@ I alternated three settings in short batches of 30 PDFs on random, different pap
 | 4 workers, a start every 1.0 s | 119 | 245 s | 0.49 | 2.9 s / 16.0 s |
 | 6 workers, a start every 0.5 s | 118 | 147 s | 0.80 | 2.4 s / 12.6 s |
 
+- *This test changed the worker count and the gap together for its last row, and gave each row different papers; the fourth test below varies only the workers.*
 - **Interleaving helps**: 4 workers were about 1.7 times as fast as 1, and 6 workers with a 0.5 s gap about 2.9 times, on the same request-start rate or a doubled one.
 - **It did not reach 2 PDFs a second.** Six workers need each request to take about 3 s for that, but the slow tail (90th percentile 8–16 s, longest 34 s) kept the average well above it.
 - **A bandwidth ceiling is a likely reason, not proven.** The two parallel settings both moved about 2.5 MB a second (0.49 × 5.1 MB and 0.80 × 3.2 MB per PDF), which looks like a limit of this connection rather than of arXiv. Two PDFs a second would need about 6 MB a second. A faster machine may do better.
 - **Every one of the 355 responses carried an `Age` header above zero** (median about 5 days), so all were cached. Whether parallel workers help, or get slowed down, on uncached papers is still untested.
 - Five requests ended with a dropped connection (`RemoteProtocolError`): two with 1 worker, one with 4 and two with 6, so parallelism did not obviously cause them. The pipeline retries these.
 - Defaults changed after this test: `--workers 6` and `--min-gap 0.5`. Use `--workers 1 --min-gap 1.0` for the old behaviour.
+
+## Fourth test: only the worker count varies (cached responses only)
+
+The third test changed two things at once for its fastest setting (workers 4 → 6 and the gap 1.0 → 0.5 s), and gave each setting different papers. This one fixes the gap at 0.5 s (a cap of 2 request starts a second) and changes only the number of workers. Every request is a different paper, none fetched by us before; five settings alternate in batches of 24 over four rounds, order shuffled each round, same laptop connection. (A first attempt that gave every setting the same papers was discarded: repeats of a paper returned in about 0.05 s, so it measured a hot cache.)
+
+| Workers | PDFs | PDFs / second | Mean response | 90th percentile | Failed requests |
+|---|---|---|---|---|---|
+| 1 | 96 | 0.24 | 4.1 s | 9.2 s | 0 |
+| 2 | 93 | 0.36 | 3.9 s | 10.2 s | 3 |
+| 4 | 93 | 0.75 | 3.7 s | 10.5 s | 3 |
+| 6 | 96 | 0.85 | 3.9 s | 9.1 s | 0 |
+| 8 | 96 | 0.99 | 4.2 s | 10.6 s | 0 |
+
+- **More workers means more PDFs a second, with diminishing returns after 4.** One worker's rate matches 1 ÷ mean response time (1 ÷ 4.1 s = 0.24), so the wait between starts is not its limit.
+- **Mean response time did not grow with workers**, so parallel requests did not slow each other down much.
+- **2 a second was still not reached** (best 0.99 with 8 workers). Eight workers at a 4 s mean would allow about 2 a second, so the shortfall is not explained by response time. The batches are only 24 PDFs, and each ends by waiting for its slowest request (up to 27 s here), which lowers every rate in the table. A longer continuous run would show the steady rate; this one did not.
+- **Every response had an `Age` header above zero**, so all were cached somewhere. Uncached papers are untested.
+- The failed requests were not counted as PDFs. The pipeline retries failures.
 
 ## Why my first benchmark was wrong
 
