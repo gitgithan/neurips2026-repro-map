@@ -86,7 +86,7 @@ Every paper has one record in `data/papers_evidence.json`. The page's detail pan
 | `auto_labels` | `topics` (one to three) and `areas` (zero to three), with a `source` note | Computed by this tool: text clustering, and closeness to the glossary descriptions |
 | `map` | 2D position, main topic, 4 most similar papers with their similarity | Text embedding of title + claim |
 
-**When a paper shows "no repo found"** (474 papers), it means no GitHub link was found in the PDF or on its project page. The code may still exist. The detail panel gives you the Hugging Face links and project pages we did see, one-click searches for the title on GitHub and Hugging Face, and the OpenReview page, where authors can be asked directly. Author e-mail addresses are deliberately not collected.
+**When a paper shows "no repo found"** (954 papers), it means no GitHub link was found in the PDF or on its project page. The code may still exist. The detail panel gives you the Hugging Face links and project pages we did see, one-click searches for the title on GitHub and Hugging Face, and the OpenReview page, where authors can be asked directly. Author e-mail addresses are deliberately not collected.
 
 ## The two data files
 
@@ -127,12 +127,12 @@ The page (`index.html`) is built from the JSON alone and contains the same text,
 
 | Column | Meaning | Blank / special values | What you can do |
 |---|---|---|---|
-| `repo_url` | The GitHub repository judged to be the paper's own | **Blank for 474 papers**: no GitHub link was found in the PDF or on a `github.io` project page | The code may still exist. Check `project_page`, `huggingface_links_in_pdf` and `other_github_links_in_pdf` (149 of these papers have a Hugging Face link or project page; 152 link some other GitHub repository). Then search the title on GitHub and Hugging Face, look at the OpenReview page, or ask the authors there |
-| `repo_status` | `cloned` (555): alive and scanned. `dead` (17): the link in the PDF returns 404. `no_link_found` (474) | Never blank | For `dead`: the repository may have been renamed, moved to an organisation, or made private. Search for the name, or ask the authors |
+| `repo_url` | The GitHub repository judged to be the paper's own | **Blank for 954 papers**: no GitHub link was found in the PDF or on a `github.io` project page | The code may still exist. Check `project_page`, `huggingface_links_in_pdf` and `other_github_links_in_pdf` (258 of these papers have a Hugging Face link or project page; 265 link some other GitHub repository). Then search the title on GitHub and Hugging Face, look at the OpenReview page, or ask the authors there |
+| `repo_status` | `cloned` (1,089): alive and scanned. `dead` (32): the link in the PDF returns 404. `no_link_found` (954) | Never blank | For `dead`: the repository may have been renamed, moved to an organisation, or made private. Search for the name, or ask the authors |
 | `other_github_links_in_pdf` | How many other GitHub repositories the PDF links | 0 = none | Usually baselines and tools the paper depends on. The JSON lists each with its page and surrounding sentence; sometimes the paper's real code is one of them |
 | `huggingface_links_in_pdf` | How many Hugging Face links (models, datasets, demos) the PDF contains | 0 = none | Released weights or data often live here even when there is no code repository |
-| `project_page` | The paper's project page, if the PDF links one | Blank for 839 papers: none linked | Project pages often carry the newest links to code, data and demos |
-| `openreview` | The paper's OpenReview page | Blank for 12 papers (journal-track papers without one) | Reviews often discuss reproducibility; signed-in users can post a comment to reach the authors |
+| `project_page` | The paper's project page, if the PDF links one | Blank for 1,655 papers: none linked | Project pages often carry the newest links to code, data and demos |
+| `openreview` | The paper's OpenReview page | Blank for 1,085 papers: the 1,075 not in the hackathon dataset (it is the only source of this link), and 10 that are in it but have none | Reviews often discuss reproducibility; signed-in users can post a comment to reach the authors |
 
 ### What the repository looks like
 
@@ -140,7 +140,7 @@ All of these are `not scanned` (or blank, for `turnkey`) when there was no live 
 
 | Column | Meaning and measurement | Blank means | How to decide with it |
 |---|---|---|---|
-| `turnkey` | 0–10: how runnable the repository looks from its files. Starts at 3, +1 per good sign, −1 or −2 per friction; 0 if there is a blocker. Full rules under "The heuristics" | No repository was scanned (491 papers). On the page these count as 0 in "my score"; use the "Has repo" filter if you do not want them mixed in | 7 or more: the entry point, the environment and the downloads are probably all spelled out. 3–6: expect to write some glue. 0: read `blockers` — one specific thing stands in the way |
+| `turnkey` | 0–10: how runnable the repository looks from its files. Starts at 3, +1 per good sign, −1 or −2 per friction; 0 if there is a blocker. Full rules under "The heuristics" | No repository was scanned (986 papers). On the page these count as 0 in "my score"; use the "Has repo" filter if you do not want them mixed in | 7 or more: the entry point, the environment and the downloads are probably all spelled out. 3–6: expect to write some glue. 0: read `blockers` — one specific thing stands in the way |
 | `turnkey_basis` | `repo scan`, `no repo link found`, or `dead` | Never blank | Tells you whether `turnkey` is a measurement or an absence |
 | `good_signs` | Which positive signals were found (for example `load_dataset(`, `from_pretrained(`, `Dockerfile`, `eval.py`, `reproduce.sh`, `uv.lock`) | Blank = scanned, none found. `not scanned` = no repository | None found does not mean broken: plenty of working research code has none of these. It means you will be reading the README to find the entry point |
 | `friction` | Things that cost time but can be worked through: `google_drive_download`, `baidu_pan_download`, `native_build`, `gated_access`, `partial_release_pending`, `yt-dlp`, `youtube.com`, `ffmpeg` | Blank = scanned, none found | `gated_access`: you can usually get in by signing in and accepting terms, or by filling in a form — do it on day one, approval can take days. `google_drive_download` / `baidu_pan_download`: budget time for manual downloads. `native_build`: check your CUDA and compiler versions against the repository's first. `partial_release_pending`: read the README to see which part is missing — it may not be the part your claim needs. Video tooling: check the videos still exist |
@@ -156,14 +156,14 @@ All of these are `not scanned` (or blank, for `turnkey`) when there was no live 
 | `checkability` | 0–10: how cleanly you can tell whether your result matches. Starts at 4; +2 if the claim is a table; +2 if the metric reports a spread or a number of runs; +1 if the claim sentence states numbers; −2 if it aggregates over five or more benchmarks; an appendix claim is not penalised. Never blank | High: you will get a clear yes or no. Low: decide beforehand what "matched" will mean — which benchmarks you will run, and what tolerance you accept |
 | `checkability_why` | The adjustments that were applied, in words | Blank = none applied (score 4) |
 | `readability` | 0–10. Starts at 10 and falls with reading time (5 minutes costs nothing, 45 minutes costs 6 points); −0.75 for two or more theorems in the main body, −1.5 for five or more; +0.5 or +1 when a long appendix documents hyperparameters or prompts. Never blank | A rough guide to how long it takes before you can start running anything. Low is not bad: theory-heavy papers score low and may still have trivial experiments |
-| `read_mins` | Estimated minutes to read the abstract, method and experimental setup: words ÷ 200 per minute, up to +50% for equation-dense papers, clamped to 5–45. For 20 papers whose sections could not be detected it is estimated from the main-body length | Use it to budget your first sitting with a paper |
+| `read_mins` | Estimated minutes to read the abstract, method and experimental setup: words ÷ 200 per minute, up to +50% for equation-dense papers, clamped to 5–45. For 40 papers whose sections could not be detected it is estimated from the main-body length | Use it to budget your first sitting with a paper |
 | `pages` | Total PDF pages, appendix included | |
 | `code_statements` | Which kinds of statement about code the paper makes: `in_supplementary_material`, `promised_for_later`, `on_request`, `on_openreview`. Blank = none found. The quoted sentences are in the JSON | See "Blockers, and ways round them". Most useful for papers with no repository |
 | `claim_location_check` | Whether the table or figure label named by the Space was found on the stated page of the arXiv PDF (see "Where the claimed table or figure is in the paper") | If it is not "found on the stated page", open `official_claim_record` and go by the picture there |
 | `hackathon_record` | Link to this paper's row in the hackathon dataset, with the picture of the claim, or to its page in the Space when it is not in the dataset | The authority for what you must reproduce |
-| `claim_page`, `claim_in_appendix` | Where the claimed table or figure is (225 claims are in an appendix) | Shown as a fact only. It does not change any score |
-| `names_hosted_model` | `True` (204 papers) if the claim text names a hosted model such as GPT, Claude or Gemini | Check whether it is the method under test (you will need API access), only a judge (you may be able to substitute an open model, at the cost of comparability), or just a baseline you can skip |
-| `hardware_mentions` | How many sentences in the PDF mention GPUs or GPU-hours (0 for 305 papers) | 0 means the paper does not say, not that it is cheap. The sentences are quoted in the JSON and on the page; read them — they may describe a baseline rather than the method |
+| `claim_page`, `claim_in_appendix` | Where the claimed table or figure is (221 claims are in an appendix) | Shown as a fact only. It does not change any score |
+| `names_hosted_model` | `True` (218 papers) if the claim text names a hosted model such as GPT, Claude or Gemini | Check whether it is the method under test (you will need API access), only a judge (you may be able to substitute an open model, at the cost of comparability), or just a baseline you can skip |
+| `hardware_mentions` | How many sentences in the PDF mention GPUs or GPU-hours (0 for 633 papers) | 0 means the paper does not say, not that it is cheap. The sentences are quoted in the JSON and on the page; read them — they may describe a baseline rather than the method |
 | `reference_count` | Approximate number of references: the highest `[n]` in a numbered list, otherwise the number of reference lines ending in a year. Blank when the reference list was not found | A weak signal. A long list often means a benchmark or survey-style paper with many baselines to understand; it says nothing about whether the code runs |
 | `auto_topics`, `auto_areas` | Automatic labels, several per paper possible. Topics come from clustering all papers; areas are glossary terms whose description is unusually close to the paper. `auto_areas` is blank when nothing was close enough | Rough. Use them to browse, and the interest box to search |
 
@@ -216,7 +216,7 @@ The score is set to **0** in only three cases: the repository has no code files;
 
 A keyword match on its own is weak evidence, and the scan is built around that:
 
-- **"Coming soon" rarely means the code is missing.** In this corpus the phrase matched in 44 repositories. In 8 of them the main README says the code itself is not released, and those repositories contain no Python files. In the rest it refers to something else: a future feature of a bundled library, a paper link, a citation, one optional checkpoint. So the rule fires only when the phrase sits next to "code" or "implementation" in the top-level README *and* the repository has almost no code. A pending partial release (weights, training code) costs 1 point instead.
+- **"Coming soon" rarely means the code is missing.** In this corpus the phrase matched in 63 repositories. In 11 of them the main README says the code itself is not released, and the rule's requirement of almost no code was met. In the rest it refers to something else: a future feature of a bundled library, a paper link, a citation, one optional checkpoint. So the rule fires only when the phrase sits next to "code" or "implementation" in the top-level README *and* the repository has almost no code. A pending partial release (weights, training code) costs 1 point instead.
 - **Nested folders are usually someone else's code.** Repositories often bundle whole copies of other projects, and their documentation matches everything. Access requirements and build steps count fully only at the top level.
 - **"TODO:" in documentation says nothing about runnability** and is ignored.
 - **A download link is friction, not a wall.** A Google Drive link costs a point; it does not zero the score.
@@ -249,7 +249,7 @@ There is no compute score. Sentences from the PDF that mention GPUs, GPU-hours o
 Each word or phrase you type is matched in two ways.
 
 - **Exact**: the word appears at the start of a word in the title (100%) or in the claim, method or background text (70%); several hits add a little.
-- **Related by meaning** (up to 60%): the paper's text is unusually close to your word in the embedding space — more than 2.5 standard deviations above the average paper for that word. This runs without any model in your browser: a vector for each of about 6,000 search terms was computed when the page was built. Phrases that are not in that vocabulary are composed from their words.
+- **Related by meaning** (up to 60%): the paper's text is unusually close to your word in the embedding space — more than 2.5 standard deviations above the average paper for that word. This runs without any model in your browser: a vector for each of about 6,500 search terms was computed when the page was built. Phrases that are not in that vocabulary are composed from their words.
 
 **Sentences.** An entry of four or more words is treated as a sentence, not one phrase. Filler words (`I`, `want`, `something`, `that`…) are dropped, known two-word phrases are kept together, and any remaining word that appears in more than 30 papers (`small`, `systems`, `weights`) is ignored because it says little about what you want — unless it is a glossary term. The status line under the box shows exactly which words were used. The word or known phrase straight after `not`, `no`, `without` or `except` is left out (`brain decoding but not vision` searches for brain decoding only). No language model reads the sentence, so anything subtler — a condition such as `on one GPU`, or "something like X but cheaper" — is not understood: use the hide-switches and weights for hard limits, and the Ask ML Intern button, which passes your sentence on word for word.
 
@@ -304,24 +304,28 @@ Each paper's panel starts with "What stands in your way, and a way round it". Th
 
 | What stands in the way | How it is detected | Papers | A way round it |
 |---|---|---|---|
-| No code repository found | No GitHub link in the PDF or on its `github.io` project page | 474 | Look for a supplementary file on the paper's OpenReview page; search the title on GitHub and Hugging Face; check the paper's other links; ask the authors |
-| Code is in the supplementary material | The paper says so in a sentence (quoted on the page), and no repository was found | 13 | Download the supplementary file from OpenReview; a free OpenReview account may be needed |
-| Code was promised for later | The paper says "will be released" or "upon acceptance", and no repository was found | 36 | It may be out now: search by title, check the project page, ask the authors |
-| Something is available only on request | The paper says "upon request" about code, data or weights | 2 | Write to the authors early |
-| Repository link is dead | The link returns 404 | 17 | It may have been renamed or moved; search for it, or ask |
-| Repository has no code, or the README says code is coming | No code files; or "code coming soon" in the main README | 29 + 8 | Check it again — it was read at one commit — or ask for a timeline |
-| The method under test is a hosted closed model | Closed-API keys in code, no local model code, and the paper names a hosted model | 14 | Paid API access to the same model version |
-| Gated data or weights | "request access", a form or an agreement in top-level docs | 13 | Sign in and accept the terms, or apply, on day one |
-| Manual downloads | Google Drive or Baidu Pan links | 66 | Budget time; Baidu Pan needs an account |
-| Native build | C++/CUDA extension in the repository | 26 | Match CUDA and compiler versions first, or use a container |
-| A hosted model is named in the text | GPT, Claude, Gemini… in the claim, method or metric text | 204 | Work out whether it is the method, a judge or a baseline |
-| Claim is in the appendix | Stated page is past the start of the appendix | 225 | A fact only; no score is lowered for it |
+| No code repository found | No GitHub link in the PDF or on its `github.io` project page | 954 | Look for a supplementary file on the paper's OpenReview page; search the title on GitHub and Hugging Face; check the paper's other links; ask the authors |
+| Code is in the supplementary material | The paper says so in a sentence (quoted on the page), and no repository was found | 28 | Download the supplementary file from OpenReview; a free OpenReview account may be needed |
+| Code was promised for later | The paper says "will be released" or "upon acceptance", and no repository was found | 63 | It may be out now: search by title, check the project page, ask the authors |
+| Something is available only on request | The paper says "upon request" about code, data or weights | 6 | Write to the authors early |
+| Repository link is dead | The link returns 404 | 32 | It may have been renamed or moved; search for it, or ask |
+| Repository has no code, or the README says code is coming | No code files; or "code coming soon" in the main README | 62 + 18 | Check it again — it was read at one commit — or ask for a timeline |
+| The method under test is a hosted closed model | Closed-API keys in code, no local model code, and the paper names a hosted model | 16 | Paid API access to the same model version |
+| Gated data or weights | "request access", a form or an agreement in top-level docs | 22 | Sign in and accept the terms, or apply, on day one |
+| Manual downloads | Google Drive or Baidu Pan links | 122 (9 of them with Baidu Pan) | Budget time; Baidu Pan needs an account |
+| Native build | C++/CUDA extension in the repository | 53 | Match CUDA and compiler versions first, or use a container |
+| A hosted model is named in the text | GPT, Claude, Gemini… in the claim, method or metric text; not shown when the hosted model is the method under test (the 16 above) | 202 | Work out whether it is the method, a judge or a baseline |
+| Part of the release is still pending | A "partial release" notice next to code, weights or data in the main README | 13 | Read the README to see which part is pending |
+| Data comes from video sites | `yt-dlp`, YouTube links or similar in the repository | 55 | Check the videos still exist before committing |
+| The paper points to OpenReview for code | The paper says the code is on OpenReview, and no repository was cloned | 1 | Look on the OpenReview page |
+| The claimed table or figure was not on the stated page | See "Location check" below | 25 | The arXiv version may differ from the organisers' |
+| Claim is in the appendix (a fact, not listed in the panel's "in your way" section) | Stated page is past the start of the appendix | 221 | No score is lowered for it |
 
 **About OpenReview.** OpenReview does not allow automated checks, so this tool cannot tell which papers have a supplementary file there, or whether downloading it needs a login. The only signal is what the paper itself says. For any paper with no repository, treat the OpenReview page as the first place to look, and expect that you may have to sign in.
 
 ### How the claim is kept faithful to the hackathon's text
 
-The claim, its source ("Table 2, page 6"), the metric, the comparison and the falsification criterion are **copied, not rewritten**, and only from the Space, so a paper never carries two versions of its claim. (250 of the 1,000 papers that are in both sources have different claim text in the dataset and in the Space; the map follows the Space, which is what the hackathon shows today.) If the hackathon updates the Space, this snapshot is behind until step 1 is re-run with the new revision.
+The claim, its source ("Table 2, page 6"), the metric, the comparison and the falsification criterion are **copied, not rewritten**, and only from the Space, so a paper never carries two versions of its claim. (258 of the 1,000 papers that are in both sources have different claim text in the dataset and in the Space; the map follows the Space, which is what the hackathon shows today.) If the hackathon updates the Space, this snapshot is behind until step 1 is re-run with the new revision.
 
 Every paper carries two links:
 
@@ -337,11 +341,10 @@ This tool does **not** locate the table or figure itself. The hackathon's Space 
 
 | Result | Papers | What it means for you |
 |---|---|---|
-| found on the stated page | 1,017 | The arXiv PDF agrees with the Space's claim location |
+| found on the stated page | 975 | The arXiv PDF agrees with the Space's claim location |
 | found one page away | 18 | Usually a different arXiv version or a float that moved; look at the neighbouring page |
 | found on a different page | 7 | The arXiv PDF differs more from the version the organisers used; go by the picture in the hackathon record |
-| label not found in the PDF text | 1 | The label may be drawn as an image, or numbered differently |
-| not checked | 3 | The source names no table or figure number |
+| not checked | 1,075 | The source names no table or figure number, or no page, so there is nothing to look up |
 
 The PDFs are the current arXiv versions, which may not be the version the organisers read. When the check does not say "found on the stated page", trust the picture in the official record over the page number.
 
@@ -421,16 +424,16 @@ uv run --group embed python pipeline/3_build_evidence.py
 uv run python pipeline/4_build_map.py        # writes index.html
 ```
 
-Measured on a 6-core cloud machine with a fast connection, for all 1,046 papers:
+The times below were measured on an earlier run of **1,046 papers** on a 6-core cloud machine with a fast connection. Only the paper and repository counts have been updated for the 2,075-paper snapshot; the times have **not** been re-measured (the later run was not timed per stage), so expect roughly double for the parse, scan and clone stages, and treat them as scaled estimates:
 
 | Step | Stage | What it does | Time |
 |---|---|---|---|
 | 1 | | Download the claim list | about 5 s |
 | 2 | `download` | Fetch the PDFs from `export.arxiv.org`, one request per second on purpose | **estimate: about 55–100 min for 2,075 papers, and it varies.** *Measured:* one run of one worker pulled 362 PDFs at 20.0 a minute from `export.arxiv.org` (916 PDFs at 19.1 a minute from `arxiv.org` earlier). *Estimated:* 2,075 PDFs ÷ 20 per minute ≈ 100 minutes, less if many are already in arXiv's cache. *Caveats:* arXiv answers from a cache, and we did not record which of those PDFs came from it, so the rate depends on cache state, time of day and network. It is one observation, not a benchmark. See [docs/download_speed.md](docs/download_speed.md) |
-| 2 | `parse` | Read 1,046 PDFs | about 1 min |
+| 2 | `parse` | Read 2,075 PDFs | about 1 min |
 | 2 | `pages` | Read project pages for repository links | about 2 min |
 | 2 | `head` | Check repository links are alive | about 2 min |
-| 2 | `clone` | Shallow-clone 555 repositories | about 2 min |
+| 2 | `clone` | Shallow-clone 1,089 repositories | about 2 min |
 | 2 | `scan` | Match the patterns against the cloned files | about 2 min |
 | 2 | `merge` | One row per paper | 1 s |
 | 3 | | Embed papers and search terms on the CPU, lay out the map | about 2 min (15 s with `--no-embed` once embeddings exist) |
