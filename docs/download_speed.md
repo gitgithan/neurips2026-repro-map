@@ -47,27 +47,9 @@ Rate = PDFs written per minute, from the file modification times of the PDFs the
 
 **Later checks on a different network (a laptop, 1 worker, 1 request/s).** 40 papers from 2023 ran at 25.4 PDFs/min (35 of 38 from the cache); 39 papers from 2026 ran at 18.4/min (all 39 from the cache, median response 1.7 s). Both are small samples and only show that cached responses are not instant from every machine.
 
-## Third test: interleaved settings, same period (cached responses only)
+## Third test: only the worker count varies (cached responses only)
 
-I alternated three settings in short batches of 30 PDFs on random, different papers from the 2,075-paper list, four rounds, with the order shuffled each round, from one laptop connection. PDFs were kept in memory and not saved. Every request logged its start time, duration, size and `Age` header.
-
-| Setting | PDFs | Time | PDFs / second | Median / 90th percentile response |
-|---|---|---|---|---|
-| 1 worker, a start every 1.0 s (the old default) | 118 | 427 s | 0.28 | 1.9 s / 8.3 s |
-| 4 workers, a start every 1.0 s | 119 | 245 s | 0.49 | 2.9 s / 16.0 s |
-| 6 workers, a start every 0.5 s | 118 | 147 s | 0.80 | 2.4 s / 12.6 s |
-
-- *This test changed the worker count and the gap together for its last row, and gave each row different papers; the fourth test below varies only the workers.*
-- **Interleaving helps**: 4 workers were about 1.7 times as fast as 1, and 6 workers with a 0.5 s gap about 2.9 times, on the same request-start rate or a doubled one.
-- **It did not reach 2 PDFs a second.** Six workers need each request to take about 3 s for that, but the slow tail (90th percentile 8–16 s, longest 34 s) kept the average well above it.
-- **A bandwidth ceiling is a likely reason, not proven.** The two parallel settings both moved about 2.5 MB a second (0.49 × 5.1 MB and 0.80 × 3.2 MB per PDF), which looks like a limit of this connection rather than of arXiv. Two PDFs a second would need about 6 MB a second. A faster machine may do better.
-- **Every one of the 355 responses carried an `Age` header above zero** (median about 5 days), so all were cached. Whether parallel workers help, or get slowed down, on uncached papers is still untested.
-- Five requests ended with a dropped connection (`RemoteProtocolError`): two with 1 worker, one with 4 and two with 6, so parallelism did not obviously cause them. The pipeline retries these.
-- Defaults changed after this test: `--workers 6` and `--min-gap 0.5`. Use `--workers 1 --min-gap 1.0` for the old behaviour.
-
-## Fourth test: only the worker count varies (cached responses only)
-
-The third test changed two things at once for its fastest setting (workers 4 → 6 and the gap 1.0 → 0.5 s), and gave each setting different papers. This one fixes the gap at 0.5 s (a cap of 2 request starts a second) and changes only the number of workers. Every request is a different paper, none fetched by us before; five settings alternate in batches of 24 over four rounds, order shuffled each round, same laptop connection. (A first attempt that gave every setting the same papers was discarded: repeats of a paper returned in about 0.05 s, so it measured a hot cache.)
+The gap is fixed at 0.5 s (a cap of 2 request starts a second) and only the number of workers changes. Every request is a different paper, none fetched by us before; five settings alternate in batches of 24 over four rounds, order shuffled each round, same laptop connection.
 
 | Workers | PDFs | PDFs / second | Mean response | 90th percentile | Failed requests |
 |---|---|---|---|---|---|
@@ -99,3 +81,7 @@ A fair comparison needs papers nobody has fetched yet, alternating hosts, and a 
 - Before comparing two sources, check what is cached, and record the cache header on every response. Fetch each paper at most once per condition. Another visitor can warm a shared cache, so even papers you never requested may be cached.
 - When a delay is deliberate (a politeness wait), check whether it is really the bottleneck before lowering it: the per-request response time can be larger than the wait.
 - Repeat a measurement that surprises you before writing a conclusion. The first number I got was off by a factor of 45.
+- Change one thing at a time. If two settings differ in more than one respect (for example workers and the wait between requests), the result cannot say which one mattered. Hold everything else fixed and vary a single setting across several levels.
+- Give every setting the same kind of input but not the same items. Different random papers per setting can differ in size; the same papers for every setting turn the later ones into cache hits (repeats came back in about 0.05 s). Use a fresh item for every request and check that sizes are similar across settings.
+- Alternate the settings in short rounds, in shuffled order, over the same period, so that time of day and network state affect them equally.
+- Short batches under-count the steady rate, because each ends by waiting for its slowest request. Compare settings with equal batches, and use a longer continuous run for an absolute rate.
