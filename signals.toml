@@ -113,7 +113,6 @@ table_claim = 2                        # the claim is a table: exact numbers to 
 reports_spread = 2                     # the metric text gives a spread or a number of runs: you know the tolerance
 numbers_in_claim = 1                   # the claim sentence itself states numbers
 many_benchmarks = -2                   # the claim aggregates over 5 or more benchmarks / tasks
-claim_in_appendix = -1
 
 # ---- closed-API hint (step 1): papers whose text names a hosted model --------------------------------------------
 [closed_api]

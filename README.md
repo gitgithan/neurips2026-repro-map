@@ -153,15 +153,15 @@ All of these are `not scanned` (or blank, for `turnkey`) when there was no live 
 
 | Column | Meaning and measurement | How to decide with it |
 |---|---|---|
-| `checkability` | 0–10: how cleanly you can tell whether your result matches. Starts at 4; +2 if the claim is a table; +2 if the metric reports a spread or a number of runs; +1 if the claim sentence states numbers; −2 if it aggregates over five or more benchmarks; −1 if the result is in the appendix. Never blank | High: you will get a clear yes or no. Low: decide beforehand what "matched" will mean — which benchmarks you will run, and what tolerance you accept |
+| `checkability` | 0–10: how cleanly you can tell whether your result matches. Starts at 4; +2 if the claim is a table; +2 if the metric reports a spread or a number of runs; +1 if the claim sentence states numbers; −2 if it aggregates over five or more benchmarks; an appendix claim is not penalised. Never blank | High: you will get a clear yes or no. Low: decide beforehand what "matched" will mean — which benchmarks you will run, and what tolerance you accept |
 | `checkability_why` | The adjustments that were applied, in words | Blank = none applied (score 4) |
-| `readability` | 0–10. Starts at 10 and falls with reading time (5 minutes costs nothing, 45 minutes costs 6 points); −0.75 for two or more theorems in the main body, −1.5 for five or more; −1 if the claim sits deep in the appendix (past page 20); +0.5 or +1 when a long appendix documents hyperparameters or prompts. Never blank | A rough guide to how long it takes before you can start running anything. Low is not bad: theory-heavy papers score low and may still have trivial experiments |
+| `readability` | 0–10. Starts at 10 and falls with reading time (5 minutes costs nothing, 45 minutes costs 6 points); −0.75 for two or more theorems in the main body, −1.5 for five or more; +0.5 or +1 when a long appendix documents hyperparameters or prompts. Never blank | A rough guide to how long it takes before you can start running anything. Low is not bad: theory-heavy papers score low and may still have trivial experiments |
 | `read_mins` | Estimated minutes to read the abstract, method and experimental setup: words ÷ 200 per minute, up to +50% for equation-dense papers, clamped to 5–45. For 20 papers whose sections could not be detected it is estimated from the main-body length | Use it to budget your first sitting with a paper |
 | `pages` | Total PDF pages, appendix included | |
 | `code_statements` | Which kinds of statement about code the paper makes: `in_supplementary_material`, `promised_for_later`, `on_request`, `on_openreview`. Blank = none found. The quoted sentences are in the JSON | See "Blockers, and ways round them". Most useful for papers with no repository |
 | `claim_location_check` | Whether the table or figure label named by the Space was found on the stated page of the arXiv PDF (see "Where the claimed table or figure is in the paper") | If it is not "found on the stated page", open `official_claim_record` and go by the picture there |
 | `hackathon_record` | Link to this paper's row in the hackathon dataset, with the picture of the claim, or to its page in the Space when it is not in the dataset | The authority for what you must reproduce |
-| `claim_page`, `claim_in_appendix` | Where the claimed table or figure is (225 claims are in an appendix) | An appendix claim usually means the setup details are in the appendix too — read that section, not just the main text |
+| `claim_page`, `claim_in_appendix` | Where the claimed table or figure is (225 claims are in an appendix) | Shown as a fact only. It does not change any score |
 | `names_hosted_model` | `True` (204 papers) if the claim text names a hosted model such as GPT, Claude or Gemini | Check whether it is the method under test (you will need API access), only a judge (you may be able to substitute an open model, at the cost of comparability), or just a baseline you can skip |
 | `hardware_mentions` | How many sentences in the PDF mention GPUs or GPU-hours (0 for 305 papers) | 0 means the paper does not say, not that it is cheap. The sentences are quoted in the JSON and on the page; read them — they may describe a baseline rather than the method |
 | `reference_count` | Approximate number of references: the highest `[n]` in a numbered list, otherwise the number of reference lines ending in a year. Blank when the reference list was not found | A weak signal. A long list often means a benchmark or survey-style paper with many baselines to understand; it says nothing about whether the code runs |
@@ -221,11 +221,20 @@ A keyword match on its own is weak evidence, and the scan is built around that:
 - **"TODO:" in documentation says nothing about runnability** and is ignored.
 - **A download link is friction, not a wall.** A Google Drive link costs a point; it does not zero the score.
 
+The blockers that can be set (a blocker sets turnkey to 0; each is recorded with the text that triggered it):
+
+| Blocker | Fires when | Why it blocks |
+|---|---|---|
+| `no_code_files` | the repository has no code files | nothing to run |
+| `code_not_released` | the top-level README says the code is not released *and* the repository has under 10 Python files | nothing to run yet |
+| `closed_api_target` | the method under test is a hosted closed model (not a judge or an optional model) | paid access to that exact model is needed |
+| `needs_kvm_or_qemu` | the repository's own top-level README mentions `/dev/kvm` or `qemu` | the code boots its own emulated machine, which needs hardware virtualisation that hosted GPU jobs usually do not give you. It is **not** a statement that a paper needs a machine to run on. Only the top-level README is read, and other emulators (VirtualBox, VMware, Android emulators) are not detected, so this undercounts |
+
 Every match that was judged harmless is still listed in the record under `ignored_matches`, so you can disagree.
 
 ### Checkable (0–10): can you tell whether you matched the claim?
 
-Starts at 4. +2 if the claim is a table (exact numbers rather than a curve to read off). +2 if the metric text reports a spread or a number of runs (you know the tolerance). +1 if the claim sentence states numbers. −2 if the claim aggregates over five or more benchmarks. −1 if the claimed result is in the appendix. The reasons are stored in `checkability_why`.
+Starts at 4. +2 if the claim is a table (exact numbers rather than a curve to read off). +2 if the metric text reports a spread or a number of runs (you know the tolerance). +1 if the claim sentence states numbers. −2 if the claim aggregates over five or more benchmarks. A claim in the appendix is shown as a fact and is not penalised. The reasons are stored in `checkability_why`.
 
 ### Reading time and readability
 
@@ -306,7 +315,7 @@ Each paper's panel starts with "What stands in your way, and a way round it". Th
 | Manual downloads | Google Drive or Baidu Pan links | 66 | Budget time; Baidu Pan needs an account |
 | Native build | C++/CUDA extension in the repository | 26 | Match CUDA and compiler versions first, or use a container |
 | A hosted model is named in the text | GPT, Claude, Gemini… in the claim, method or metric text | 204 | Work out whether it is the method, a judge or a baseline |
-| Claim is in the appendix | Stated page is past the start of the appendix | 225 | Read the appendix section for the setup |
+| Claim is in the appendix | Stated page is past the start of the appendix | 225 | A fact only; no score is lowered for it |
 
 **About OpenReview.** OpenReview does not allow automated checks, so this tool cannot tell which papers have a supplementary file there, or whether downloading it needs a login. The only signal is what the paper itself says. For any paper with no repository, treat the OpenReview page as the first place to look, and expect that you may have to sign in.
 
@@ -342,7 +351,7 @@ The claim list has no subject categories, so the two kinds of category on the pa
 
 | Category | Source | How a paper gets it | How many per paper |
 |---|---|---|---|
-| **Topic** (for example "quantization / decoding / accuracy") | Computed from the papers themselves. Nobody wrote the list | Title + claim of every paper is embedded with `BAAI/bge-small-en-v1.5`, and the embeddings are grouped into 14 clusters with k-means. Each cluster is named by its three most distinctive words (TF-IDF), which is why the names read like word lists | One main topic, plus a second or third when the paper sits almost as close to that cluster's centre (within 0.02 cosine similarity). 644 of 1046 papers have more than one |
+| **Topic** (for example "quantization / decoding / accuracy") | Computed from the papers themselves. Nobody wrote the list | Title + claim of every paper is embedded with `BAAI/bge-small-en-v1.5`, and the embeddings are grouped into 14 clusters with k-means. Each cluster is named by its three most distinctive words (TF-IDF), which is why the names read like word lists. Words that appear in nearly every claim ("reaches", "versus", "best", "outperforms", "baseline"…) are left out of the names; the list is `CLAIM_WORDS` in `pipeline/3_build_evidence.py`, and it changes names only, not which paper is in which cluster | One main topic, plus a second or third when the paper sits almost as close to that cluster's centre (within 0.02 cosine similarity). more than one for many papers (see `auto_topics`) |
 | **Area** (for example "healthcare", "robotics", "bci") | A hand-written list of 76 field names in [`search_glossary.toml`](search_glossary.toml), each with a one-line plain-language description. The list was written for this project and can be edited | The paper's text (title + claim + method summary) is compared with each description; an area is attached when the paper is unusually close to it (2.5 standard deviations above the average paper for that area) | Zero to three. 571 papers have none, because nothing in the list was close enough; 208 have two or three |
 
 Both are rough. These are all choices, and different choices give different categories: the number of topics (14) is set in `signals.toml`, the list of areas in `search_glossary.toml`, and the two closeness thresholds in `pipeline/3_build_evidence.py`. On the page they are drawn with a dashed outline and the prefix "Auto" so they cannot be mistaken for official labels.

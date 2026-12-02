@@ -35,7 +35,6 @@ def checkability(r, a):
     if re.search(r"\d", str(r["claim"])): add("numbers_in_claim", "claim sentence states numbers")
     nb = max([WORDNUM.get(x.lower()) or int(x) for x, _ in MANY.findall(f"{r['claim']} {r['metric']}")] or [0])
     if 5 <= nb <= 200: add("many_benchmarks", f"claim aggregates over {nb} benchmarks / tasks")
-    if a.get("claim_in_appendix"): add("claim_in_appendix", "claimed result is in the appendix")
     return round(clip(v), 1), why
 
 recs = []

@@ -213,7 +213,7 @@ const COLS=[
  ['labels','Labels','hidem','NEURIPS: oral / spotlight / poster and track, decided by the conference. HACKATHON: difficulty and table-or-figure claim, set by the hackathon organisers. AUTO (dashed): topics and areas computed by this tool from the text; a paper can have several.'],
  ['mins','Read','hidem','Estimated minutes to read the abstract, method and experimental setup: word count ÷ 200 per minute, up to 50% longer for equation-heavy papers. Click to sort, shortest first.'],
  ['tk','Turnkey','','How runnable the code repository LOOKS, 0–10, from reading its files (nothing was run). Starts at 3; +1 per good sign such as data or weights that download themselves, a lock file, a Dockerfile, an eval or reproduce script; −1 or −2 per friction such as manual downloads, a C++/CUDA build or gated data. 0 = a blocker. “–” = no repository found.'],
- ['ck','Checkable','hidem','How cleanly you can tell whether you matched the claim, 0–10. Starts at 4; +2 if the claim is a table of exact numbers; +2 if a spread or number of runs is reported; +1 if the claim states numbers; −2 if it averages over 5 or more benchmarks; −1 if the result is in the appendix.'],
+ ['ck','Checkable','hidem','How cleanly you can tell whether you matched the claim, 0–10. Starts at 4; +2 if the claim is a table of exact numbers; +2 if a spread or number of runs is reported; +1 if the claim states numbers; −2 if it averages over 5 or more benchmarks;'],
  ['match','Match','','How well the paper fits the interests you typed or the papers you starred. 100% = your word is in the title; 70% = it is in the claim, method or background; up to 60% = related by meaning (approximate). “–” = you have not typed any interest.'],
  ['score','My score','','One number, 0–100, combining the things YOU gave weight to: runnable repo, checkable claim, quick to read, oral/spotlight, not “harder than most”, and match with your interests. It is a weighted average, so 100 would mean perfect on everything you care about. The coloured bar shows how much each part contributed (hover it for the numbers). Change the weights under “Change how my score is weighted”. It is not a prediction that the paper will reproduce.'],
  ['pin','','','☆ = show me more like this (papers with similar text rank higher). + = add to my shortlist (up to 5) to compare side by side.']];
@@ -288,8 +288,7 @@ function issues(r){const o=[],c=r.cst||{},q=encodeURIComponent('"'+r.t+'"'),find
  if(r.soft.native_build)o.push(['A C++/CUDA extension has to be built','Compare your CUDA and compiler versions with the repository\'s before starting; a container with the authors\' versions is usually the quickest fix.']);
  if(r.soft['yt-dlp']||r.soft['youtube.com'])o.push(['Data comes from video sites','Check the videos still exist before committing; some will have been removed.']);
  if(r.hosted&&!r.hard.closed_api_target)o.push(['The text names a hosted model (GPT, Claude, Gemini…)','Find out whether it is the method under test (API access needed), a judge (an open model can stand in, at the cost of comparability) or only a baseline you can skip.']);
- if(r.capp)o.push(['The claimed result is in the appendix','The setup details are usually there too; read that section, not just the main text.']);
- if(r.loc&&!r.loc.startsWith('found on the stated page')&&!r.loc.startsWith('not checked'))o.push(['The claimed table or figure was not on the stated page of the arXiv PDF','The arXiv version may differ from the one the organisers used. Go by the picture in the official record.']);
+  if(r.loc&&!r.loc.startsWith('found on the stated page')&&!r.loc.startsWith('not checked'))o.push(['The claimed table or figure was not on the stated page of the arXiv PDF','The arXiv version may differ from the one the organisers used. Go by the picture in the official record.']);
  return o}
 const SIMNOTE='sim = cosine similarity of the text embeddings of title + claim. Two random papers here score about 0.68; nearest neighbours 0.80–0.90. It means similar wording and subject, not shared code, data or authors.';
 function closeCard(){S.sel=null;$('#card').style.display='none';render()}
@@ -301,7 +300,7 @@ function select(id,scroll){S.sel=id;const r=D[IDX[id]];V.cx=r.x;V.cy=r.y;if(!scr
   tile(I.length?'warn':'ok',I.length?`${I.length} thing${I.length>1?'s':''}`:'Nothing flagged','in your way'),
   tile('',`${r.ck}/10`,'claim is checkable'),
   tile('',r.mins!=null?`~${Math.round(r.mins)} min`:'?',`to read · ${r.pages??'?'} pages`),
-  tile(r.capp?'warn':'',`Page ${r.cpg??'?'}`,r.capp?'claim is in the appendix':'where the claim is'),
+  tile('',`Page ${r.cpg??'?'}`,r.capp?'claim is in the appendix (not penalised)':'where the claim is'),
   tile('',`${r.score}`,`my score · #${r.rank}`)].join('');
  const repoLine=r.repo?`<div class="kv"><a href="${esc(r.repo)}" target="_blank">${esc(r.repo.replace('https://',''))}</a><br><span class="mut">found via ${esc(r.rvia==='pdf'?'the PDF':'the project page')} · confidence ${esc(r.rconf||'?')} · ${scanned?`read at commit ${r.rsha}, last commit ${r.rdate}`:r.rs==='dead'?'<span class="bad">link returns 404</span>':esc(nice(r.rs))}</span></div>`:'<div class="kv mut">None found in the PDF or on its project page.</div>';
  const nLinks=other.length+r.hf.length+r.pp.length+r.anon.length+(r.repo?1:0);
@@ -345,7 +344,7 @@ function compare(){const P=S.short.map(id=>D[IDX[id]]);$('#card').style.display=
   ['What helps',r=>sc(r)?`<span class="good">${keys(r.boost)}</span>`:ns],['What slows you down',r=>sc(r)?keys(r.soft):ns],['What stops you',r=>sc(r)?`<span class="bad">${keys(r.hard)}</span>`:ns],
   ['What stands in your way',r=>{const I=issues(r);return I.length?'<ul style="margin:0;padding-left:15px">'+I.map(i=>`<li style="cursor:default">${i[0]}</li>`).join('')+'</ul>':'<span class="good">nothing flagged</span>'}],
   ['Hardware the paper mentions',r=>r.hw.length?`<code>…${esc(r.hw[0].slice(0,150))}…</code>`:'<span class="mut">not stated</span>'],
-  ['Reading load',r=>`${r.pages??'?'} pages · ~${r.mins!=null?Math.round(r.mins):'?'} min · about ${r.refs??'?'} references${r.capp?' · <span class="bad">claim is in the appendix</span>':''}`],
+  ['Reading load',r=>`${r.pages??'?'} pages · ~${r.mins!=null?Math.round(r.mins):'?'} min · about ${r.refs??'?'} references${r.capp?' · claim is in the appendix':''}`],
   ['Setup written down?',r=>{const a=r.appm||{};return `appendix mentions hyperparameters ${a.hyperparameter||0}×, prompts ${a.prompt_template||0}×, seeds ${a.seeds||0}×`}],
   ['Released weights / data on Hugging Face',r=>r.hf.length?r.hf.length+' link(s) in the PDF':'<span class="mut">none found</span>'],
   ['Building blocks for award entries',r=>sc(r)?[r.facts.demo_code&&'demo code (Gradio / Streamlit)',r.facts.environment_code&&'environment code (Gym-style)',r.facts.notebook_or_colab&&'Colab notebook',r.lic&&'licence: '+r.lic,r.tests&&'has tests'].filter(Boolean).join('; ')||'<span class="mut">none found</span>':ns],

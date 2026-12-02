@@ -652,7 +652,7 @@ def audit_one(aid, closed_hint):
     native = kw.get("CUDAExtension", []) + kw.get("cpp_extension", [])
     if native: soft["native_build"] = native[:2]; weights["native_build"] = WT["native_build_top_level"] if any(depth(h) <= 1 for h in native) else WT["native_build_nested"]
     vm = kw.get("/dev/kvm", []) + kw.get("qemu", [])
-    if re.search(r"/dev/kvm|\bqemu", rd, re.I): hard["vm_required"] = vm[:2] or ["root README mentions qemu / kvm"]   # only the repo's own README counts: the word also turns up inside base64 blobs in notebooks
+    if re.search(r"/dev/kvm|\bqemu", rd, re.I): hard["needs_kvm_or_qemu"] = vm[:2] or ["root README mentions qemu / kvm"]   # only the repo's own README counts: the word also turns up inside base64 blobs in notebooks
     elif vm: soft["vm_mentioned"] = vm[:1]; weights["vm_mentioned"] = WT["vm_mentioned"]
     boost = {n: hits[("boost", n)][:1] for n, _, _ in BOOST if hits[("boost", n)]} | {k: [v] for k, v in file_boost.items() if v}
     friction = sum(weights.get(k, 1) for k in soft)
@@ -729,7 +729,6 @@ def stage_merge(args):
                 rs = 10 - (o["claim_reading_mins"] - 5) / 40 * 6
                 tc = a.get("theorem_count_main") or 0
                 rs -= 1.5 if tc >= 5 else (0.75 if tc >= 2 else 0)
-                if o["claim_in_appendix"] and (o["claim_page"] or 0) > 20: rs -= 1
                 rs += 0.5 * o["appendix_repro_bonus"]
                 o["readability_score"] = round(max(0.0, min(10.0, rs)), 1)
             url, src, conf = primary_repo(a, pages)
