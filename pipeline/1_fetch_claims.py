@@ -2,10 +2,10 @@
 
 Sources (both public, no token needed, each pinned to one commit so that a re-run gives the same rows):
   official   dataset  Neurips-2026-MLIntern-Repro/papers   parquet, one row per paper (the organisers' text)
-  atlas      Space    Neurips-2026-MLIntern-Repro/papers   data/p/*.json, data/x/p/*.json and tasks.json (the papers the Space lists)
+  atlas      Space    Neurips-2026-MLIntern-Repro/papers   data/p/*.json, data/x/p/*.json and tasks.json (the papers the hackathon Space lists)
 
-The paper list is the set of papers the Space shows (every paper in data/p, data/x/p and tasks.json). The official dataset is only
-used to add its columns to the papers that are also in it. A paper in the official dataset that the Space does not list is not
+The paper list is the set of papers the hackathon Space shows (every paper in data/p, data/x/p and tasks.json). The official dataset is only
+used to add its columns to the papers that are also in it. A paper in the official dataset that the hackathon Space does not list is not
 included. Nothing is overwritten: each source keeps its own block, and the top-level fields the rest of the pipeline reads
 (claim, metric, ...) are filled by one explicit rule, with the field that decided it recorded in `text_basis`.
 
@@ -21,7 +21,7 @@ OFFICIAL_REPO, OFFICIAL_REV = "Neurips-2026-MLIntern-Repro/papers", "8187c351d82
 SPACE_REPO, SPACE_REV = "Neurips-2026-MLIntern-Repro/papers", "7f8d16cd29c94c37103bc2b27519541e60d62792"
 CLOSED = re.compile(tomllib.loads((ROOT / "signals.toml").read_text())["closed_api"]["pattern"], re.I)
 
-# official column (our name)  <-  where the Space keeps it. "details:<label>" is an entry of the Space's [label, value] list.
+# official column (our name)  <-  where the hackathon Space keeps it. "details:<label>" is an entry of the hackathon Space's [label, value] list.
 FIELD_MAP = {"claim": "claim", "claim_source": "source", "caption": "caption", "metric": "details:Metric",
              "comparison": "details:Compared against", "falsification_criterion": "details:The claim is falsified if"}
 # Space details labels that have no official column; kept under atlas.details so nothing is lost
@@ -31,12 +31,12 @@ EXTRA_DETAIL_LABELS = {"Author code": "author_code", "Compute the authors report
                        "Data": "data_note", "Compute": "compute_note", "Full reproduction": "full_reproduction", "Author artifact": "author_artifact",
                        "Code": "code_note", "Scope": "scope_note"}
 KNOWN_DETAIL_LABELS = {"Metric", "Compared against", "The claim is falsified if"} | set(EXTRA_DETAIL_LABELS)
-# Claim text (claim, claim_source, metric, comparison, falsification_criterion, caption) comes ONLY from the Space, so that no paper
-# carries two versions of its claim. From the official dataset we take just the columns the Space does not have.
-PROVENANCE = {   # where the Space says each kind of record comes from (Space README + build_tasks.py); shown in the app and README
+# Claim text (claim, claim_source, metric, comparison, falsification_criterion, caption) comes ONLY from the hackathon Space, so that no paper
+# carries two versions of its claim. From the official dataset we take just the columns the hackathon Space does not have.
+PROVENANCE = {   # where the hackathon Space says each kind of record comes from (Space README + build_tasks.py); shown in the app and README
     "main": "Space data/p: claim, task and review from the claim atlas (AdithyaSK/paper2env-claim-atlas); image from the dataset's site/img or cropped from the arXiv PDF; area and tags from Papers with Code",
     "extra": "Space data/x: claim and task from the claim atlas; no cropped image used; area and tags from Papers with Code",
-    "handwritten": "Space tasks.json: written by hand by the Space authors"}
+    "handwritten": "Space tasks.json: written by hand by the hackathon Space authors"}
 OFFICIAL_COLS = ["arxiv_id", "title", "authors", "presentation", "track", "difficulty", "background", "method", "image_kind"]
 
 def official_rows():
@@ -88,7 +88,7 @@ for aid in sorted(sp):
     if aid in picked: atlas["picked"] = picked[aid]      # extra papers only: the atlas's own bookkeeping for the chosen claim
     official = None if o is None else {k: o.get(k) for k in OFFICIAL_COLS if k != "arxiv_id"} | {"row": o["row"]}
     authors = (list(o["authors"]) if o is not None and not isinstance(o["authors"], str) else None) or [a.strip() for a in str(j.get("authors") or "").split(", ") if a.strip()]
-    # rule for the top-level fields: the Space's value (it is the list people see); the official dataset adds only its own extra columns
+    # rule for the top-level fields: the hackathon Space's value (it is the list people see); the official dataset adds only its own extra columns
     top, basis = {}, {}
     for f in ("claim", "claim_source", "caption", "metric", "comparison", "falsification_criterion"):
         top[f], basis[f] = atlas.get(f), ("space" if atlas.get(f) else None)
@@ -106,4 +106,4 @@ assert len({r["arxiv_id"] for r in rows}) == len(rows)
 c = collections.Counter(tuple(r["sources"]) for r in rows)
 print(f"wrote data/claims.json: {len(rows)} papers; official dataset @{OFFICIAL_REV[:8]}, Space @{SPACE_REV[:8]}")
 for k, v in c.most_common(): print(f"  {v:5d}  {' + '.join(k)}")
-print("closed-API hint on", sum(r["closed_api_hint"] for r in rows), "| not in the Space, left out:", len(set(off) - set(sp)))
+print("closed-API hint on", sum(r["closed_api_hint"] for r in rows), "| not in the hackathon Space, left out:", len(set(off) - set(sp)))

@@ -39,33 +39,33 @@ Also on the page:
 
 ### Where each label comes from, and why it may be missing
 
-The hackathon publishes its papers in two places, both by the same organisation. This project reads both, each pinned to one revision, and never mixes two versions of a claim: **every claim field comes only from the Space**; the dataset adds only the columns the Space lacks.
+The hackathon publishes its papers in two places, both by the same organisation. Throughout this document, **"the hackathon Space"** means the organisers' Space linked above (`Neurips-2026-MLIntern-Repro/papers`), not this project's own map, which is also a Space. This project reads both sources, each pinned to one revision, and never mixes two versions of a claim: **every claim field comes only from the hackathon Space**; the dataset adds only the columns the hackathon Space lacks.
 
 | Source | Format | Papers | Pinned revision |
 |---|---|---|---|
 | [The hackathon Space](https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/papers) (`data/p/*.json`, `data/x/p/*.json`, `tasks.json`) | JSON, one file per paper | 2,075 (1,747 + 325 + 3) | `7f8d16cd` |
-| [The hackathon dataset](https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers) (`data/*.parquet`) | parquet, one row per paper | 1,046 (1,000 of them also in the Space) | `8187c351` |
+| [The hackathon dataset](https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers) (`data/*.parquet`) | parquet, one row per paper | 1,046 (1,000 of them also in the hackathon Space) | `8187c351` |
 
-The map lists exactly the Space's papers. The 46 papers that are in the dataset but no longer in the Space are left out.
+The map lists exactly the hackathon Space's papers. The 46 papers that are in the dataset but no longer in the hackathon Space are left out.
 
 | Label | Who assigned it | Where this project got it | Why it may be missing |
 |---|---|---|---|
-| Oral / spotlight / poster, track | The NeurIPS 2026 programme committee | The dataset | Only the 1,000 papers in the dataset have it; the Space's own files do not. No badge is shown for the other 1,075, and on the "my score" weight they get the middle value (not the lowest) |
+| Oral / spotlight / poster, track | The NeurIPS 2026 programme committee | The dataset | Only the 1,000 papers in the dataset have it; the hackathon Space's own files do not. No badge is shown for the other 1,075, and on the "my score" weight they get the middle value (not the lowest) |
 | Standard / "harder than most" | The hackathon organisers | The dataset | Same 1,000 papers. (An older version of the organisers' build script also used a verdict `borderline`; it is not a field in the current data) |
-| Paper list, claim, where it is in the paper, task | The Space. Its README says they come from the claim atlas ([AdithyaSK/paper2env-claim-atlas](https://huggingface.co/spaces/AdithyaSK/paper2env-claim-atlas)), one reviewed "central" claim per paper | The Space | Always present. The table-or-figure label stays empty when the claim location names neither (for example "Section 5"): 99 papers |
-| Metric | The Space (atlas) | The Space's per-paper `details` | Missing for 20 papers: the 17 that are in both the Space's extra list and the dataset, and the 3 hand-written ones |
-| Compared against, falsified if | The Space (atlas) | `details` | Present only for the 983 papers that were in the dataset's first batch and in the Space's main list. The Space does not give them for the other 1,092 |
-| Counts as reproduced if, the paper reports | The Space (atlas) | `details` | Only for the papers added to the Space after the first batch (the other 1,089 in the main and extra lists; hand-written ones have "the paper reports" only) |
-| Compute the authors report | The Space (atlas) | `details` | Missing for 104 papers; the Space does not say why |
-| Caption | The Space | The Space | Missing for the 325 papers in the extra list, which have no cropped table or figure |
-| Atlas review (`continue` / `revise` / `blocked`) | The claim atlas, via the Space | The Space's `review` field | Given for 983 papers (272 continue, 502 revise, 209 blocked). The Space gives none for the other 1,092. The atlas does not define the three words, so this map shows them as a filter and **never scores them**; a `blocked` paper is not hidden and gets no penalty |
-| Area and tags | Papers with Code tasks, via the Space | The Space | Kept in the data tables only, not used on the page (see below) |
+| Paper list, claim, where it is in the paper, task | The hackathon Space. Its README says they come from the claim atlas ([AdithyaSK/paper2env-claim-atlas](https://huggingface.co/spaces/AdithyaSK/paper2env-claim-atlas)), one reviewed "central" claim per paper | The hackathon Space | Always present. The table-or-figure label stays empty when the claim location names neither (for example "Section 5"): 99 papers |
+| Metric | The hackathon Space (atlas) | The hackathon Space's per-paper `details` | Missing for 20 papers: the 17 that are in both the hackathon Space's extra list and the dataset, and the 3 hand-written ones |
+| Compared against, falsified if | The hackathon Space (atlas) | `details` | Present only for the 983 papers that were in the dataset's first batch and in the hackathon Space's main list. The hackathon Space does not give them for the other 1,092 |
+| Counts as reproduced if, the paper reports | The hackathon Space (atlas) | `details` | Only for the papers added to the hackathon Space after the first batch (the other 1,089 in the main and extra lists; hand-written ones have "the paper reports" only) |
+| Compute the authors report | The hackathon Space (atlas) | `details` | Missing for 104 papers; the hackathon Space does not say why |
+| Caption | The hackathon Space | The hackathon Space | Missing for the 325 papers in the extra list, which have no cropped table or figure |
+| Atlas review (`continue` / `revise` / `blocked`) | The claim atlas, via the hackathon Space | The hackathon Space's `review` field | Given for 983 papers (272 continue, 502 revise, 209 blocked). The hackathon Space gives none for the other 1,092. The atlas does not define the three words, so this map shows them as a filter and **never scores them**; a `blocked` paper is not hidden and gets no penalty |
+| Area and tags | Papers with Code tasks, via the hackathon Space | The hackathon Space | Kept in the data tables only, not used on the page (see below) |
 | Topics and areas (shown dashed and italic, prefixed "Auto") | Nobody — computed by this tool. Topics come from clustering the papers' text; areas from a hand-written list of field names in `search_glossary.toml` | This tool | Automatic and rough; a paper can carry several, or none |
 | Turnkey, checkable, read time, match, my score | Nobody — heuristics of this tool | Rules are below | Turnkey needs a found repository |
 
-Where the Space says things come from (its own README and `build_tasks.py`): `data/p` papers take their claim, task and review from the claim atlas and their image from the dataset's `site/img` or from a crop of the arXiv PDF; `data/x` papers are atlas papers whose crop was not used, so they have no image; `tasks.json` papers are written by hand. Each paper's `origin.provenance` field in the JSON records this. The Space's README also mentions "claim extractions" without describing them; where they come from is not confirmed here.
+Where the hackathon Space says things come from (its own README and `build_tasks.py`): `data/p` papers take their claim, task and review from the claim atlas and their image from the dataset's `site/img` or from a crop of the arXiv PDF; `data/x` papers are atlas papers whose crop was not used, so they have no image; `tasks.json` papers are written by hand. Each paper's `origin.provenance` field in the JSON records this. The hackathon Space's README also mentions "claim extractions" without describing them; where they come from is not confirmed here.
 
-Nothing comes from the authors' own keywords. The Space's area and tags come from Papers with Code tasks; they are kept in the data tables but not used on the page, because that site does not permit automated collection.
+Nothing comes from the authors' own keywords. The hackathon Space's area and tags come from Papers with Code tasks; they are kept in the data tables but not used on the page, because that site does not permit automated collection.
 
 ## What you get for each paper
 
@@ -73,10 +73,10 @@ Every paper has one record in `data/papers_evidence.json`. The page's detail pan
 
 | Section | Fields | Where it comes from |
 |---|---|---|
-| `labels` | oral / spotlight / poster, track, difficulty (null when the paper is not in the dataset), table-or-figure claim | The dataset; the table-or-figure label is read from the claim's location in the Space |
+| `labels` | oral / spotlight / poster, track, difficulty (null when the paper is not in the dataset), table-or-figure claim | The dataset; the table-or-figure label is read from the claim's location in the hackathon Space |
 | `claim_source` | Where the organisers say the claim is, e.g. "Table 2, page 6" | The organisers' dataset |
-| `source_text` | Authors, background and method (dataset only); the claim and its caption, metric, comparison, falsification criterion, task and the other Space details, each only where the source gives it | The Space (claim text) and the dataset (background, method), unchanged |
-| `origin` | Which sources and Space list the paper is in, the atlas review, area and tags, a plain-language provenance sentence, and the revisions copied from | The Space |
+| `source_text` | Authors, background and method (dataset only); the claim and its caption, metric, comparison, falsification criterion, task and the other Space details, each only where the source gives it | The hackathon Space (claim text) and the dataset (background, method), unchanged |
+| `origin` | Which sources and Space list the paper is in, the atlas review, area and tags, a plain-language provenance sentence, and the revisions copied from | The hackathon Space |
 | `links.repo` | The repository judged to be the paper's own, how it was found (PDF or project page), confidence, whether it is alive, the commit that was scanned | PDF link extraction + an HTTP check + a shallow clone |
 | `links.github_in_pdf`, `huggingface_in_pdf`, `project_pages`, `anonymous_code` | Every other link of that kind in the PDF, with page numbers, surrounding text, and whether it looks like the authors' own or cited third-party work | PDF link extraction |
 | `links.openreview`, `arxiv`, `papers_with_code` | Where to read reviews and reach the authors | The dataset (only for papers in it) |
@@ -95,7 +95,7 @@ Every paper has one record in `data/papers_evidence.json`. The page's detail pan
 - **The JSON is the full record**: every link with its page and context, every scan finding with the quoted `file:line`, the map position and neighbours.
 - **The CSV is a flat view of the JSON.** Each of its columns is computed from one JSON record by a fixed rule (a value, a count, or a list joined with `;`). The rules are listed in `data/csv_columns.json` as `csv_column → json_path`.
 - **This is checked on every build.** After writing both files, the pipeline reads them back and compares every cell of the CSV with the value computed from the JSON; the build fails if any differ.
-- **The text columns are the hackathon's, not ours.** Authors, the background and method summaries (dataset only), and the claim, caption, metric, comparison, falsification criterion, task and the other Space `details` (the `source_text` block in the JSON) are copied unchanged from the sources above, at the revisions recorded in `origin.space_revision` and `origin.dataset_revision`. The `origin` block also records which Space list each paper is in, its atlas review, and a plain-language `provenance` sentence. Only the pictures of the claimed tables and figures are not copied; `hackathon_record` links to them (a row of the dataset when the paper is in it, otherwise the paper's page in the Space). The hackathon's data is the authority: if it is corrected later, these copies are out of date until the pipeline is re-run.
+- **The text columns are the hackathon's, not ours.** Authors, the background and method summaries (dataset only), and the claim, caption, metric, comparison, falsification criterion, task and the other Space `details` (the `source_text` block in the JSON) are copied unchanged from the sources above, at the revisions recorded in `origin.space_revision` and `origin.dataset_revision`. The `origin` block also records which Space list each paper is in, its atlas review, and a plain-language `provenance` sentence. Only the pictures of the claimed tables and figures are not copied; `hackathon_record` links to them (a row of the dataset when the paper is in it, otherwise the paper's page in the hackathon Space). The hackathon's data is the authority: if it is corrected later, these copies are out of date until the pipeline is re-run.
 
 The page (`index.html`) is built from the JSON alone and contains the same text, since a page can only show what it holds.
 
@@ -110,7 +110,7 @@ The page (`index.html`) is built from the JSON alone and contains the same text,
 | Column | Meaning | How to use it |
 |---|---|---|
 | `arxiv_id`, `title` | The paper | |
-| `claim_source` | Where the claim is in the paper, e.g. "Table 2, page 6" (the Space's wording) | Open that page first |
+| `claim_source` | Where the claim is in the paper, e.g. "Table 2, page 6" (the hackathon Space's wording) | Open that page first |
 | `authors` | The paper's authors | Recognise a group whose code you trust; know who to ask |
 | `background`, `method` | The organisers' plain-language summary of the problem and of what the paper does | The quickest way to decide whether a paper is in your area before opening the PDF |
 | `claim` | The result you are asked to reproduce, in the organisers' words | This, not the abstract, is what your verdict is about |
@@ -159,8 +159,8 @@ All of these are `not scanned` (or blank, for `turnkey`) when there was no live 
 | `read_mins` | Estimated minutes to read the abstract, method and experimental setup: words ÷ 200 per minute, up to +50% for equation-dense papers, clamped to 5–45. For 40 papers whose sections could not be detected it is estimated from the main-body length | Use it to budget your first sitting with a paper |
 | `pages` | Total PDF pages, appendix included | |
 | `code_statements` | Which kinds of statement about code the paper makes: `in_supplementary_material`, `promised_for_later`, `on_request`, `on_openreview`. Blank = none found. The quoted sentences are in the JSON | See "Blockers, and ways round them". Most useful for papers with no repository |
-| `claim_location_check` | Whether the table or figure label named by the Space was found on the stated page of the arXiv PDF (see "Where the claimed table or figure is in the paper") | If it is not "found on the stated page", open `official_claim_record` and go by the picture there |
-| `hackathon_record` | Link to this paper's row in the hackathon dataset, with the picture of the claim, or to its page in the Space when it is not in the dataset | The authority for what you must reproduce |
+| `claim_location_check` | Whether the table or figure label named by the hackathon Space was found on the stated page of the arXiv PDF (see "Where the claimed table or figure is in the paper") | If it is not "found on the stated page", open `official_claim_record` and go by the picture there |
+| `hackathon_record` | Link to this paper's row in the hackathon dataset, with the picture of the claim, or to its page in the hackathon Space when it is not in the dataset | The authority for what you must reproduce |
 | `claim_page`, `claim_in_appendix` | Where the claimed table or figure is (221 claims are in an appendix) | Shown as a fact only. It does not change any score |
 | `names_hosted_model` | `True` (218 papers) if the claim text names a hosted model such as GPT, Claude or Gemini | Check whether it is the method under test (you will need API access), only a judge (you may be able to substitute an open model, at the cost of comparability), or just a baseline you can skip |
 | `hardware_mentions` | How many sentences in the PDF mention GPUs or GPU-hours (0 for 633 papers) | 0 means the paper does not say, not that it is cheap. The sentences are quoted in the JSON and on the page; read them — they may describe a baseline rather than the method |
@@ -171,7 +171,7 @@ All of these are `not scanned` (or blank, for `turnkey`) when there was no live 
 
 Four steps, plain Python, no API keys and no language-model calls.
 
-1. **`pipeline/1_fetch_claims.py`** downloads the Space's JSON files and the dataset's parquet (each pinned to one revision) and writes one table, `data/claims.json`. `FIELD_MAP` in that file is the single place where the two sources' field names are matched (`source` ↔ `claim_source`, `details` labels ↔ metric / comparison / falsification criterion); a Space label it does not know stops the run instead of being dropped.
+1. **`pipeline/1_fetch_claims.py`** downloads the hackathon Space's JSON files and the dataset's parquet (each pinned to one revision) and writes one table, `data/claims.json`. `FIELD_MAP` in that file is the single place where the two sources' field names are matched (`source` ↔ `claim_source`, `details` labels ↔ metric / comparison / falsification criterion); a Space label it does not know stops the run instead of being dropped.
 2. **`pipeline/2_scan_pdfs_and_repos.py`** runs in stages:
    - `download`: fetch each arXiv PDF from `export.arxiv.org`, the host arXiv asks automated users to use (its [bulk data guide](https://info.arxiv.org/help/bulk_data.html) suggests at most bursts of 4 requests per second with a 1 second sleep per burst). This project sends one request per second and backs off on HTTP 429/5xx.
    - `parse`: extract page structure, section word counts, and every link with its page and surrounding text.
@@ -325,11 +325,11 @@ Each paper's panel starts with "What stands in your way, and a way round it". Th
 
 ### How the claim is kept faithful to the hackathon's text
 
-The claim, its source ("Table 2, page 6"), the metric, the comparison and the falsification criterion are **copied, not rewritten**, and only from the Space, so a paper never carries two versions of its claim. (258 of the 1,000 papers that are in both sources have different claim text in the dataset and in the Space; the map follows the Space, which is what the hackathon shows today.) If the hackathon updates the Space, this snapshot is behind until step 1 is re-run with the new revision.
+The claim, its source ("Table 2, page 6"), the metric, the comparison and the falsification criterion are **copied, not rewritten**, and only from the hackathon Space, so a paper never carries two versions of its claim. (258 of the 1,000 papers that are in both sources have different claim text in the dataset and in the hackathon Space; the map follows the hackathon Space, which is what the hackathon shows today.) If the hackathon updates the hackathon Space, this snapshot is behind until step 1 is re-run with the new revision.
 
 Every paper carries two links:
 
-- **hackathon record** — that paper's row in the hackathon dataset (with the organisers' picture of the claimed table or figure) when the paper is in it; otherwise its page in the Space. This is the authority; if anything here disagrees with it, it is right.
+- **hackathon record** — that paper's row in the hackathon dataset (with the organisers' picture of the claimed table or figure) when the paper is in it; otherwise its page in the hackathon Space. This is the authority; if anything here disagrees with it, it is right.
 - **claim it** — the hackathon's claim page, where you register that you are taking a paper. That page has no per-paper address, so the link copies the arXiv id for you to paste into its search. It needs a hackathon login.
 
 ### Where the claimed table or figure is in the paper
@@ -341,7 +341,7 @@ This tool does **not** locate the table or figure itself. The hackathon's Space 
 
 | Result | Papers | What it means for you |
 |---|---|---|
-| found on the stated page | 975 | The arXiv PDF agrees with the Space's claim location |
+| found on the stated page | 975 | The arXiv PDF agrees with the hackathon Space's claim location |
 | found one page away | 18 | Usually a different arXiv version or a float that moved; look at the neighbouring page |
 | found on a different page | 7 | The arXiv PDF differs more from the version the organisers used; go by the picture in the hackathon record |
 | not checked | 1,075 | The source names no table or figure number, or no page, so there is nothing to look up |
@@ -365,7 +365,7 @@ Each paper's position comes from the same title + claim embedding, projected to 
 
 ## Known limits
 
-- The Space gives some fields for only part of the papers (see "Where each label comes from"). A paper that lacks falsification text or a presentation label is not worse; the source simply does not say.
+- The hackathon Space gives some fields for only part of the papers (see "Where each label comes from"). A paper that lacks falsification text or a presentation label is not worse; the source simply does not say.
 - The scan sees the default branch at one commit, without files over 2 MB. A repository may have changed since.
 - A README can promise more than the code delivers. A high turnkey score means the right files and calls are present, not that they work.
 - Papers without a found repository have no turnkey value at all. On the page they count as 0 in "my score"; use the "Has repo" filter to keep the two groups apart.
@@ -468,8 +468,8 @@ The three are published together from one build, so they always describe the sam
 | Source | What is taken from it | How |
 |---|---|---|
 | The hackathon Space, https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/papers (revision `7f8d16cd29c94c37103bc2b27519541e60d62792`) | The list of 2,075 papers, the claims, where they are, metric, comparison, falsification criterion, task, atlas review | Copied unchanged into the `source_text` / `origin` fields; every row links back to its record |
-| The hackathon dataset, https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers (revision `8187c351d8201824c2e606d9fb8e299b4709a98c`) | Presentation, track, difficulty, background, method, authors and OpenReview links for the 1,000 papers it shares with the Space | Copied unchanged |
-| The claim atlas, https://huggingface.co/spaces/AdithyaSK/paper2env-claim-atlas | Where the Space says its claims and review status come from | Not read directly; reached through the Space |
+| The hackathon dataset, https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers (revision `8187c351d8201824c2e606d9fb8e299b4709a98c`) | Presentation, track, difficulty, background, method, authors and OpenReview links for the 1,000 papers it shares with the hackathon Space | Copied unchanged |
+| The claim atlas, https://huggingface.co/spaces/AdithyaSK/paper2env-claim-atlas | Where the hackathon Space says its claims and review status come from | Not read directly; reached through the hackathon Space |
 | arXiv, https://arxiv.org/abs/<id> | Each paper's PDF | Read by script for links, page structure, hardware sentences and statements about code. PDFs are not redistributed |
 | The authors' public GitHub repositories | File lists and text files of each repository at one commit (recorded per paper) | Read by script, never executed. Repositories are not redistributed; only short quoted lines are kept as evidence |
 | `BAAI/bge-small-en-v1.5` (text-embedding model) | Nothing from the papers; it is the tool that turns text into vectors | Used for the map layout, topics, areas and search by meaning |
