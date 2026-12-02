@@ -132,8 +132,10 @@ a{color:var(--blue)}details.fold{margin-top:5px}details.fold>summary{cursor:poin
  Built from: <a href="https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/papers" target="_blank" title="the paper list, claims, metrics, falsification criteria and review status; copied unchanged at revision __SREV__">the hackathon Space</a> (claims; itself built from <a href="https://huggingface.co/spaces/AdithyaSK/paper2env-claim-atlas" target="_blank">the claim atlas</a> and <a href="https://paperswithcode.com" target="_blank">Papers with Code</a> tasks), <a href="https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/papers" target="_blank" title="presentation, track, difficulty, background and method for the 1,000 papers it covers; copied unchanged at revision __REV__">the hackathon dataset</a>,
  each paper's <a href="https://arxiv.org/" target="_blank">arXiv</a> PDF and the authors' public GitHub repositories ·
  <span class="mut">No code was run to produce these scores · snapshot of __DATE__</span></footer>
+<script src="data.js"></script>
 <script>
-const D=__DATA__, VOC=__VOC__, DIM=__DIM__;
+if(!window.MAP_DATA)document.body.innerHTML='<p style="padding:24px;font:16px sans-serif;color:#e8ebf2">The data file <code>data.js</code> did not load. It must sit next to <code>index.html</code>; reload the page, or open the map at its Hugging Face address.</p>';
+const D=window.MAP_DATA, VOC=window.MAP_VOC, DIM=__DIM__;
 const SRCS=[['both','the hackathon Space and the parquet dataset',r=>r.srcs.includes('dataset_parquet')],['space','the hackathon Space only',r=>!r.srcs.includes('dataset_parquet')]],REVS=[['continue','continue',r=>r.rev==='continue'],['revise','revise',r=>r.rev==='revise'],['blocked','blocked',r=>r.rev==='blocked'],['none','not reviewed',r=>!r.rev]];
 const dec=s=>new Int8Array(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer), E=dec("__ES__"), TV=dec("__TV__");
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -409,8 +411,10 @@ if(window.innerWidth<=820)$('#legend').classList.add('min');
 load();render();
 </script></body></html>"""
 OUT = ROOT / "index.html"
-html = (HTML.replace("__DATA__", json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/"))
-            .replace("__VOC__", json.dumps(VOC, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/"))
-            .replace("__REV__", recs[0]["origin"]["dataset_revision"][:8] if recs[0]["origin"]["dataset_revision"] else next(r["origin"]["dataset_revision"] for r in recs if r["origin"]["dataset_revision"])[:8]).replace("__SREV__", recs[0]["origin"]["space_revision"][:8]).replace("__DATE__", __import__("time").strftime("%-d %B %Y", __import__("time").gmtime())).replace("__ES__", b64(ES)).replace("__TV__", b64(TV)).replace("__DIM__", str(ES.shape[1])))
+html = (HTML.replace("__REV__", recs[0]["origin"]["dataset_revision"][:8] if recs[0]["origin"]["dataset_revision"] else next(r["origin"]["dataset_revision"] for r in recs if r["origin"]["dataset_revision"])[:8]).replace("__SREV__", recs[0]["origin"]["space_revision"][:8]).replace("__DATE__", __import__("time").strftime("%-d %B %Y", __import__("time").gmtime())).replace("__ES__", b64(ES)).replace("__TV__", b64(TV)).replace("__DIM__", str(ES.shape[1])))
 OUT.write_text(html)
-print(f"wrote {OUT.name}: {len(data)} papers, {len(VOC)} search terms, {OUT.stat().st_size/1e6:.2f} MB")
+# The paper data and search vocabulary go in a second file. Hugging Face stores any file over 10 MB as a "large file" and serves
+# those as a download when opened as a page, so the page itself (index.html) must stay small; a script may still load a large file.
+dump = lambda o: json.dumps(o, separators=(",", ":"), ensure_ascii=False)
+(ROOT / "data.js").write_text("window.MAP_DATA=" + dump(data) + ";\nwindow.MAP_VOC=" + dump(VOC) + ";\n")
+print(f"wrote {OUT.name} ({OUT.stat().st_size/1e6:.2f} MB) and data.js ({(ROOT / 'data.js').stat().st_size/1e6:.2f} MB): {len(data)} papers, {len(VOC)} search terms")
