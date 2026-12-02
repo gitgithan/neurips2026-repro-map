@@ -28,9 +28,11 @@ Rate = PDFs written per minute, from the file modification times of the PDFs the
 
 **Result for this run: no meaningful speed-up (1.05× over the whole run; the first 6 minutes had suggested 0.8×, a reminder not to trust a short sample).** Typical PDFs did arrive faster (median gap 2.2 s against 3.0 s), but `export.arxiv.org` has a long tail of slow responses (10–20 s), and the tail kept the total close to the main site's. The wait between requests was never the limit once it was below the time a response takes.
 
-## Second test: contiguous blocks, same wait, 1 vs 4 workers
+## Second test: contiguous blocks, 1 vs 4 workers (cached responses only)
 
 `--workers N` lets N requests wait for their responses at once, while request *starts* stay spaced by `--min-gap` in total. I ran 8 blocks of 40 consecutive arXiv ids (`2611.00500`–`2611.00819`, never fetched by us, all 40 existing in every block), two rounds with the condition order reversed:
+
+*Every response in this table came from arXiv's cache, so it says nothing about slow, cold responses.*
 
 | Host | Workers | Wait | Blocks | PDFs / min |
 |---|---|---|---|---|
