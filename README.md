@@ -410,7 +410,7 @@ Changing `search_glossary.toml`, the checkability weights or anything else in st
 
 ### The full path: rebuild everything
 
-> **Size and time warning.** A full rebuild for 2,075 papers downloads about **8.6 GB of PDFs** and **6 GB of repository clones**, and the Python environment with the embedding libraries (PyTorch plus the CUDA libraries it pulls in) is about **6 GB** — roughly **21 GB** on disk in the run we measured, which filled a 32 GB GitHub Codespace once the environment was added, so delete `data/pdfs/` and `data/repos/` as soon as `merge` has run. On a 2-core Codespace the rebuild takes about **1.5–2 hours** from an empty `data/pdfs/`: about 65 minutes of that is the PDF download, and installing the embedding environment took 16 minutes. Use `--only <arxiv_id>,<arxiv_id>` on the step-2 stages to try a handful of papers first.
+> **Size and time warning.** A full rebuild for 2,075 papers downloads about **8.6 GB of PDFs** and **6 GB of repository clones**, and the Python environment with the embedding libraries (PyTorch plus the CUDA libraries it pulls in) is about **6 GB** — roughly **21 GB** on disk in the run we measured, which filled a 32 GB GitHub Codespace once the environment was added, so delete `data/pdfs/` and `data/repos/` as soon as `merge` has run. On a 2-core Codespace we expect about **1.5–2 hours** from an empty `data/pdfs/`. This is an estimate, not a timed run: the download share (about 65–100 minutes) comes from a throughput measured on part of the papers (see the download row below), and the other stages were not re-timed for 2,075 papers. Installing the embedding environment took 16 minutes. Use `--only <arxiv_id>,<arxiv_id>` on the step-2 stages to try a handful of papers first.
 
 ```bash
 uv run python pipeline/1_fetch_claims.py
@@ -426,7 +426,7 @@ Measured on a 6-core cloud machine with a fast connection, for all 1,046 papers:
 | Step | Stage | What it does | Time |
 |---|---|---|---|
 | 1 | | Download the claim list | about 5 s |
-| 2 | `download` | Fetch the PDFs from `export.arxiv.org`, one request per second on purpose | **about 55–80 min** — the slowest part by far. We wait 1 s between requests, but each PDF takes 3–5 s to arrive, so the server's response time sets the speed (measured about 20 PDFs a minute from `export.arxiv.org` over 362 PDFs and 19 a minute from `arxiv.org`; see [docs/download_speed.md](docs/download_speed.md) for the measurements and for how many requests per second arXiv's guide allows) |
+| 2 | `download` | Fetch the PDFs from `export.arxiv.org`, one request per second on purpose | **estimate: about 55–100 min for 2,075 papers, and it varies.** *Measured:* one run of one worker pulled 362 PDFs at 20.0 a minute from `export.arxiv.org` (916 PDFs at 19.1 a minute from `arxiv.org` earlier). *Estimated:* 2,075 PDFs ÷ 20 per minute ≈ 100 minutes, less if many are already in arXiv's cache. *Caveats:* arXiv answers from a cache, and we did not record which of those PDFs came from it, so the rate depends on cache state, time of day and network. It is one observation, not a benchmark. See [docs/download_speed.md](docs/download_speed.md) |
 | 2 | `parse` | Read 1,046 PDFs | about 1 min |
 | 2 | `pages` | Read project pages for repository links | about 2 min |
 | 2 | `head` | Check repository links are alive | about 2 min |
