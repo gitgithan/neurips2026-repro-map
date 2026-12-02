@@ -43,9 +43,26 @@ Rate = PDFs written per minute, from the file modification times of the PDFs the
 
 **Caveat that decides how to read this:** every one of the 320 responses carried an `Age` header above zero, meaning arXiv served them from its cache, even though we had never requested them. So this test measured the cached path, where a response takes 0.01–0.5 s and our own wait is the limit (about 60 per minute at 1 request/s). It cannot show whether parallel workers help when responses take 3–5 s, which is what the real run saw. Workers also changed nothing here, because with fast responses one worker already fills every 1-second slot.
 
-**What is and is not established.** In the real runs, one worker reached about 20 PDFs/min on both hosts; whether those responses were cold is unknown. Whether 4 or more workers help when responses are slow is **not tested**. A clean test would interleave the one-worker and several-worker arms on the same list of papers at the same time and record `Age` and response time for every request, then compare cold and cached responses separately. The default stays at 1 worker.
+**What is and is not established.** In the real runs, one worker reached about 20 PDFs/min on both hosts; whether those responses were cold is unknown. Whether 4 or more workers help when responses are slow is **not tested**. A clean test would interleave the one-worker and several-worker arms on the same list of papers at the same time and record `Age` and response time for every request, then compare cold and cached responses separately. The test in the next section is that interleaved comparison (cached responses only).
 
 **Later checks on a different network (a laptop, 1 worker, 1 request/s).** 40 papers from 2023 ran at 25.4 PDFs/min (35 of 38 from the cache); 39 papers from 2026 ran at 18.4/min (all 39 from the cache, median response 1.7 s). Both are small samples and only show that cached responses are not instant from every machine.
+
+## Third test: interleaved settings, same period (cached responses only)
+
+I alternated three settings in short batches of 30 PDFs on random, different papers from the 2,075-paper list, four rounds, with the order shuffled each round, from one laptop connection. PDFs were kept in memory and not saved. Every request logged its start time, duration, size and `Age` header.
+
+| Setting | PDFs | Time | PDFs / second | Median / 90th percentile response |
+|---|---|---|---|---|
+| 1 worker, a start every 1.0 s (the old default) | 118 | 427 s | 0.28 | 1.9 s / 8.3 s |
+| 4 workers, a start every 1.0 s | 119 | 245 s | 0.49 | 2.9 s / 16.0 s |
+| 6 workers, a start every 0.5 s | 118 | 147 s | 0.80 | 2.4 s / 12.6 s |
+
+- **Interleaving helps**: 4 workers were about 1.7 times as fast as 1, and 6 workers with a 0.5 s gap about 2.9 times, on the same request-start rate or a doubled one.
+- **It did not reach 2 PDFs a second.** Six workers need each request to take about 3 s for that, but the slow tail (90th percentile 8–16 s, longest 34 s) kept the average well above it.
+- **A bandwidth ceiling is a likely reason, not proven.** The two parallel settings both moved about 2.5 MB a second (0.49 × 5.1 MB and 0.80 × 3.2 MB per PDF), which looks like a limit of this connection rather than of arXiv. Two PDFs a second would need about 6 MB a second. A faster machine may do better.
+- **Every one of the 355 responses carried an `Age` header above zero** (median about 5 days), so all were cached. Whether parallel workers help, or get slowed down, on uncached papers is still untested.
+- Five requests ended with a dropped connection (`RemoteProtocolError`): two with 1 worker, one with 4 and two with 6, so parallelism did not obviously cause them. The pipeline retries these.
+- Defaults changed after this test: `--workers 6` and `--min-gap 0.5`. Use `--workers 1 --min-gap 1.0` for the old behaviour.
 
 ## Why my first benchmark was wrong
 

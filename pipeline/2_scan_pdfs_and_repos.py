@@ -1,7 +1,7 @@
 """Step 2: scan every paper's PDF and (if it links one) its GitHub repository.
 
 Stages (each resumable, each caches under data/audit/):
-  download  arXiv PDFs -> data/pdfs/<id>.pdf           (sequential, 1 request / s to export.arxiv.org, backs off on 429/5xx)
+  download  arXiv PDFs -> data/pdfs/<id>.pdf           (6 requests in flight, at most 2 starts / s to export.arxiv.org, backs off on 429/5xx)
   parse     PyMuPDF: pages, sections, every link with its page and context -> data/audit/pdf/<id>.json
   pages     fetch *.github.io project pages of papers with no GitHub link in the PDF, look for a repo link
   head      HTTP HEAD on each primary GitHub URL        -> data/audit/github_head.json
@@ -64,9 +64,9 @@ def priority_ids(rows):
 # ---------------------------------------------------------------- stage: download
 def stage_download(args):
     """Fetch PDFs from export.arxiv.org, the host arXiv asks harvesters to use. arXiv's bulk data guide suggests bursts of at most 4 requests
-    per second with a 1 s sleep per burst. Requests are started at most every MIN_GAP seconds in total (default 1.0 s = 1 request/second, a
-    quarter of that ceiling) however many workers there are; workers only overlap the time spent waiting for responses. --workers 1 is the
-    old sequential behaviour. A 429/5xx from the server pauses every worker (shared back-off)."""
+    per second with a 1 s sleep per burst. Requests are started at most every MIN_GAP seconds in total (default 0.5 s = 2 request starts per second, half of that
+    ceiling) however many workers there are; workers only overlap the time spent waiting for responses (default 6). --workers 1 --min-gap 1.0 is
+    the old sequential behaviour. A 429/5xx from the server pauses every worker (shared back-off)."""
     import httpx, threading
     from concurrent.futures import ThreadPoolExecutor
     PDFS.mkdir(parents=True, exist_ok=True)
@@ -765,7 +765,7 @@ def stage_merge(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("stage", choices=["download", "parse", "pages", "head", "clone", "scan", "merge"])
-    ap.add_argument("--only", default=""); ap.add_argument("--workers", type=int, default=1, help="download: parallel requests in flight"); ap.add_argument("--min-gap", type=float, default=1.0, dest="min_gap", help="download: seconds between request starts, in total"); ap.add_argument("--limit", type=int, default=0); ap.add_argument("--force", action="store_true")
+    ap.add_argument("--only", default=""); ap.add_argument("--workers", type=int, default=6, help="download: parallel requests in flight"); ap.add_argument("--min-gap", type=float, default=0.5, dest="min_gap", help="download: seconds between request starts, in total"); ap.add_argument("--limit", type=int, default=0); ap.add_argument("--force", action="store_true")
     args = ap.parse_args(); args.only = set(filter(None, args.only.split(",")))
     logp = start_log("2_scan_" + args.stage)
     try:
