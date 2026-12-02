@@ -5,7 +5,7 @@ An evidence map of the 2,075 papers listed in the [NeurIPS 2026 ML Intern reprod
 For each paper it shows what the paper links to, what its repository contains, and what is likely to get in your way — with the file and line behind every finding.
 
 - **Open the map:** https://huggingface.co/spaces/gitgithan/neurips2026-repro-map (works in any browser; no account, no install, nothing is sent anywhere)
-- **Or offline:** download `index.html` from this repository and open it.
+- **Or offline:** download `index.html` **and `data.js`** from this repository, keep them in the same folder, and open `index.html`. (The data is in a second file because Hugging Face serves any page file over 10 MB as a download instead of showing it.)
 - **Or as data:** the [evidence dataset on the Hugging Face Hub](https://huggingface.co/datasets/gitgithan/neurips2026-repro-map-evidence) (browse it as a table, or `load_dataset("gitgithan/neurips2026-repro-map-evidence")`). The same files are in this repository as `data/papers_evidence.csv` and `data/papers_evidence.json`.
 
 ## What this is, and what it is not
@@ -181,7 +181,7 @@ Four steps, plain Python, no API keys and no language-model calls.
    - `scan`: match the patterns in `signals.toml` against the cloned files. Read-only.
    - `merge`: one row per paper.
 3. **`pipeline/3_build_evidence.py`** assembles the evidence records, computes the three scores, embeds title + claim, lays out the map, assigns automatic topics and areas, and builds the search vocabulary.
-4. **`pipeline/4_build_map.py`** writes `index.html`.
+4. **`pipeline/4_build_map.py`** writes `index.html` (the page, about 4.5 MB) and `data.js` (the paper data and search vocabulary, about 11 MB; the page loads it).
 
 Coverage of this snapshot (2,075 papers): all 2,075 PDFs were downloaded and parsed; 981 papers state a page number in the claim's location text ("Table 2, page 6"), which is the only source of `claim_page` — it is not searched for in the PDF, so the other papers have it blank; a code link was found for 1,121 papers, 1,089 of those repositories were cloned and scanned, and 32 links were dead (GitHub returned 404 — they are marked `dead` in the data); 80 papers have at least one blocker found in their code (see "blockers" below).
 
@@ -387,7 +387,7 @@ To change only how the page scores or displays, edit `pipeline/4_build_map.py` a
 
 ## Running the pipeline yourself
 
-**You do not need to do this to use the map** (the 2,075-paper snapshot was scanned in a GitHub Codespace, so no special hardware is needed; the PDF download is the slow part) — the hosted page and `index.html` already contain everything. Run it if you want to change the heuristics, add search terms, or check the work.
+**You do not need to do this to use the map** (the 2,075-paper snapshot was scanned in a GitHub Codespace, so no special hardware is needed; the PDF download is the slow part) — the hosted page, and `index.html` with `data.js` already contain everything. Run it if you want to change the heuristics, add search terms, or check the work.
 
 ### Set up
 
@@ -406,7 +406,7 @@ uv sync --group embed      # creates .venv from uv.lock (Python 3.11+); the "emb
 The repository ships everything the page builder needs, so this works straight after cloning:
 
 ```bash
-uv run python pipeline/4_build_map.py        # rebuilds index.html from data/ (about 1 second)
+uv run python pipeline/4_build_map.py        # rebuilds index.html and data.js from data/ (about 1 second)
 ```
 
 Changing `search_glossary.toml`, the checkability weights or anything else in step 3 needs step 2's intermediate files (`data/audit/`), which are not shipped because they are large. For that, run the full path once.
@@ -421,7 +421,7 @@ for stage in download parse pages head clone scan merge; do
   uv run python pipeline/2_scan_pdfs_and_repos.py $stage
 done
 uv run --group embed python pipeline/3_build_evidence.py
-uv run python pipeline/4_build_map.py        # writes index.html
+uv run python pipeline/4_build_map.py        # writes index.html and data.js
 ```
 
 The times below were measured on an earlier run of **1,046 papers** on a 6-core cloud machine with a fast connection. Only the paper and repository counts have been updated for the 2,075-paper snapshot; the times have **not** been re-measured (the later run was not timed per stage), so expect roughly double for the parse, scan and clone stages, and treat them as scaled estimates:
@@ -437,7 +437,7 @@ The times below were measured on an earlier run of **1,046 papers** on a 6-core 
 | 2 | `scan` | Match the patterns against the cloned files | about 2 min |
 | 2 | `merge` | One row per paper | 1 s |
 | 3 | | Embed papers and search terms on the CPU, lay out the map | about 2 min (15 s with `--no-embed` once embeddings exist) |
-| 4 | | Write `index.html` | 1 s |
+| 4 | | Write `index.html` and `data.js` | 1 s |
 
 Every stage is resumable: re-running it skips what is already done, and `--force` redoes it. After editing `signals.toml` you only need `scan --force`, `merge`, step 3 with `--no-embed`, and step 4 — about 3 minutes. PDFs and cloned repositories are not redistributed here; the scripts fetch them.
 
